@@ -1,0 +1,318 @@
+/**
+ * SMJ Dais — derived records for the committee report, the per-delegate
+ * "record" (why a delegation won or lost) and the awards table. Pure
+ * functions over RoomState so the console, the printable report and the
+ * organizer overview all show the same numbers.
+ */
+import { scoreboard, seatName } from "./derive";
+import type { Amendment, Ballot, Doc, LogEntry, MotionType, RoomState, Seat, Segment } from "./types";
+
+type SpeechE = Extract<LogEntry, { t: "speech" }>;
+type MotionE = Extract<LogEntry, { t: "motion" }>;
+type VoteE = Extract<LogEntry, { t: "vote" }>;
+
+export const MODE_LABEL: Record<SpeechE["mode"], string> = {
+  gsl: "GSL", mod: "Moderated caucus", tour: "Tour de table", cotw: "Consultation", rtr: "Right of reply", yield: "Yielded time", rights: "Explanation of vote",
+};
+
+export const OP_LABEL: Record<Amendment["op"], string> = { add: "Add", replace: "Replace", delete: "Delete" };
+export const UNIT_LABEL: Record<Amendment["unit"], string> = { word: "word", line: "line", paragraph: "paragraph" };
+
+export interface Remark {
+  chair: string;
+  text: string;
+  ratings: { name: string; v: number }[];
+}
+
+export interface SpeechRow {
+  id: string;
+  mode: SpeechE["mode"];
+  ms: number;
+  allot: number | null;
+  at: number;
+  day: number;
+  where: string; // segment title
+  remarks: Remark[];
+}
+
+/** A debate segment opened by a motion where delegates could speak. */
+export interface DebateRow {
+  seg: Segment;
+  motion: MotionE | null;
+  type: MotionType | "gsl";
+  day: number;
+  speeches: SpeechE[];
+}
+
+const dayOf = (e: { day?: number }) => e.day ?? 1;
+
+function remarksFor(s: RoomState, sp: string): Remark[] {
+  const byChair = s.notes[sp];
+  if (!byChair) return [];
+  const factors = s.settings.points.quality.factors;
+  return Object.entries(byChair)
+    .filter(([, n]) => n.text.trim() || Object.values(n.r).some((v) => v > 0))
+    .map(([chairId, n]) => ({
+      chair: s.chairs.find((c) => c.id === chairId)?.name ?? (chairId === "org" ? "Organizer" : "Chair"),
+      text: n.text.trim(),
+      ratings: factors.filter((f) => (n.r[f.id] ?? 0) > 0).map((f) => ({ name: f.name, v: n.r[f.id] })),
+    }));
+}
+
+/** Every caucus / tour / consultation that happened, with who spoke in it. */
+export function debates(s: RoomState): DebateRow[] {
+  const motions = new Map<string, MotionE>();
+  for (const e of s.log) if (e.t === "motion") motions.set(e.id, e);
+  const bySeg = new Map<string, SpeechE[]>();
+  for (const e of s.log) if (e.t === "speech") (bySeg.get(e.seg) ?? bySeg.set(e.seg, []).get(e.seg)!).push(e);
+  return s.segs
+    .filter((g) => g.kind === "mod" || g.kind === "tour" || g.kind === "cotw")
+    .map((g) => {
+      const m = g.motion ? motions.get(g.motion) ?? null : null;
+      return { seg: g, motion: m, type: g.kind as MotionType, day: g.day ?? 1, speeches: bySeg.get(g.id) ?? [] };
+    });
+}
+
+export interface DelegateRecord {
+  seat: Seat;
+  rank: number;
+  score: number;
+  quality: number | null;
+  attended: boolean;
+  speeches: SpeechRow[];
+  totalMs: number;
+  /** average share of the allotted time actually used, 0..100 (timed speeches only) */
+  usePct: number | null;
+  debatesSpoke: number;
+  debatesTotal: number;
+  perDebate: { title: string; day: number; spoke: boolean; ms: number; allot: number | null; raisedBy: boolean }[];
+  motionsRaised: { title: string; detail: string; outcome: MotionE["outcome"]; day: number }[];
+  docs: { code: string; title: string; status: Doc["status"]; role: "submitted" | "sponsor" }[];
+  amends: { code: string; doc: string; clause: string; op: string; status: Amendment["status"] }[];
+  votes: { title: string; ballot: Ballot | null; outcome: VoteE["outcome"]; day: number }[];
+  byDay: { day: number; speeches: number; ms: number }[];
+  marks: number | null;
+}
+
+export function delegateRecord(s: RoomState, seatId: string, rows = scoreboard(s)): DelegateRecord | null {
+  const seat = s.seats.find((x) => x.id === seatId);
+  if (!seat) return null;
+  const segTitle = new Map(s.segs.map((g) => [g.id, g.title]));
+  const speechesE = s.log.filter((e): e is SpeechE => e.t === "speech" && e.seat === seatId);
+  const speeches: SpeechRow[] = speechesE.map((e) => ({
+    id: e.id, mode: e.mode, ms: e.ms, allot: e.allot ?? null, at: e.at, day: dayOf(e), where: segTitle.get(e.seg) ?? "", remarks: remarksFor(s, e.id),
+  }));
+  const timed = speeches.filter((x) => x.allot && x.allot > 0);
+  const usePct = timed.length ? Math.round((timed.reduce((a, x) => a + Math.min(1, x.ms / x.allot!), 0) / timed.length) * 100) : null;
+  const ds = debates(s);
+  const perDebate = ds.map((d) => {
+    const mine = d.speeches.filter((x) => x.seat === seatId);
+    return {
+      title: d.seg.title, day: d.day, spoke: mine.length > 0, ms: mine.reduce((a, x) => a + x.ms, 0),
+      allot: mine.some((x) => x.allot) ? mine.reduce((a, x) => a + (x.allot ?? 0), 0) : null, raisedBy: d.seg.by === seatId,
+    };
+  });
+  const motionsRaised = s.log
+    .filter((e): e is MotionE => e.t === "motion" && e.by === seatId)
+    .map((e) => ({ title: e.title, detail: e.detail, outcome: e.outcome, day: dayOf(e) }));
+  const docs = s.docs
+    .filter((d) => d.by === seatId || d.sponsors.includes(seatId))
+    .map((d) => ({ code: d.code, title: d.title, status: d.status, role: (d.by === seatId ? "submitted" : "sponsor") as "submitted" | "sponsor" }));
+  const docCode = new Map(s.docs.map((d) => [d.id, d.code]));
+  const amends = s.amends
+    .filter((a) => a.by === seatId)
+    .map((a) => ({ code: a.code, doc: docCode.get(a.doc) ?? "", clause: a.clause, op: `${OP_LABEL[a.op]} ${UNIT_LABEL[a.unit]}`, status: a.status }));
+  const votes = s.log
+    .filter((e): e is VoteE => e.t === "vote")
+    .map((e) => ({ title: e.title, ballot: e.ballots?.[seatId] ?? null, outcome: e.outcome, day: dayOf(e) }));
+  const days = new Map<number, { day: number; speeches: number; ms: number }>();
+  for (const x of speeches) {
+    const d = days.get(x.day) ?? { day: x.day, speeches: 0, ms: 0 };
+    d.speeches++;
+    d.ms += x.ms;
+    days.set(x.day, d);
+  }
+  const i = rows.findIndex((r) => r.seat.id === seatId);
+  const aw = awardsTable(s, rows).find((r) => r.seat.id === seatId);
+  return {
+    seat,
+    rank: i + 1,
+    score: rows[i]?.score ?? 0,
+    quality: rows[i]?.quality ?? null,
+    attended: s.everPresent.includes(seatId),
+    speeches,
+    totalMs: speeches.reduce((a, x) => a + x.ms, 0),
+    usePct,
+    debatesSpoke: perDebate.filter((d) => d.spoke).length,
+    debatesTotal: perDebate.length,
+    perDebate,
+    motionsRaised,
+    docs,
+    amends,
+    votes,
+    byDay: [...days.values()].sort((a, b) => a.day - b.day),
+    marks: aw?.marks ?? null,
+  };
+}
+
+// ─── Awards ───────────────────────────────────────────────────────
+
+export interface AwardRow {
+  seat: Seat;
+  cells: Record<string, number | null>;
+  marks: number | null; // sum of mark columns (null = nothing entered)
+  score: number; // live scoreboard score
+  total: number;
+  rank: number;
+}
+
+export function awardsTable(s: RoomState, rows = scoreboard(s)): AwardRow[] {
+  const aw = s.awards;
+  const score = new Map(rows.map((r) => [r.seat.id, r.score]));
+  const out = s.seats
+    .filter((x) => !x.observer || aw.marks[x.id])
+    .map((seat) => {
+      const m = aw.marks[seat.id] ?? {};
+      const cells: Record<string, number | null> = {};
+      let sum = 0;
+      let any = false;
+      for (const c of aw.cols) {
+        const v = typeof m[c] === "number" ? m[c] : null;
+        cells[c] = v;
+        if (v != null) {
+          sum += v;
+          any = true;
+        }
+      }
+      const sc = score.get(seat.id) ?? 0;
+      const marks = any ? Math.round(sum * 100) / 100 : null;
+      const total = Math.round(((marks ?? 0) + (aw.useScore ? sc : 0)) * 100) / 100;
+      return { seat, cells, marks, score: sc, total, rank: 0 };
+    });
+  // Without any marks yet, rank by the live score so the table is still useful.
+  const anyMarks = out.some((r) => r.marks != null);
+  const key = (r: AwardRow) => (anyMarks ? r.total : r.score);
+  out.sort((a, b) => key(b) - key(a) || b.score - a.score || a.seat.name.localeCompare(b.seat.name));
+  let rank = 0;
+  let prev: number | null = null;
+  out.forEach((r, i) => {
+    if (prev === null || key(r) !== prev) rank = i + 1;
+    r.rank = rank;
+    prev = key(r);
+  });
+  return out;
+}
+
+// ─── Committee report ─────────────────────────────────────────────
+
+export interface DayReport {
+  day: number;
+  from: number | null;
+  to: number | null;
+  speeches: number;
+  ms: number;
+  motions: MotionE[];
+  debates: DebateRow[];
+  votes: VoteE[];
+  amends: Amendment[];
+  present: number;
+}
+
+export function committeeReport(s: RoomState) {
+  const rows = scoreboard(s);
+  const ds = debates(s);
+  const dayNums = new Set<number>([1]);
+  for (const e of s.log) dayNums.add(dayOf(e));
+  for (const g of s.segs) dayNums.add(g.day ?? 1);
+  for (const a of s.amends) dayNums.add(a.day);
+  dayNums.add(s.day);
+  const days: DayReport[] = [...dayNums].sort((a, b) => a - b).map((day) => {
+    const segs = s.segs.filter((g) => (g.day ?? 1) === day);
+    const sp = s.log.filter((e): e is SpeechE => e.t === "speech" && dayOf(e) === day);
+    return {
+      day,
+      from: segs[0]?.at ?? null,
+      to: segs.length ? segs[segs.length - 1].end ?? segs[segs.length - 1].at : null,
+      speeches: sp.length,
+      ms: sp.reduce((a, x) => a + x.ms, 0),
+      motions: s.log.filter((e): e is MotionE => e.t === "motion" && dayOf(e) === day),
+      debates: ds.filter((d) => d.day === day),
+      votes: s.log.filter((e): e is VoteE => e.t === "vote" && dayOf(e) === day),
+      amends: s.amends.filter((a) => a.day === day),
+      present: new Set(sp.map((x) => x.seat)).size,
+    };
+  });
+  const motions = s.log.filter((e): e is MotionE => e.t === "motion");
+  const votes = s.log.filter((e): e is VoteE => e.t === "vote");
+  const speeches = s.log.filter((e): e is SpeechE => e.t === "speech");
+  const delegates = rows.map((r) => delegateRecord(s, r.seat.id, rows)!).filter(Boolean);
+  const silent = delegates.filter((d) => d.attended && d.speeches.length === 0).map((d) => d.seat.name);
+  return {
+    committee: s.committee,
+    chairs: s.chairs.map((c) => c.name),
+    phase: s.phase,
+    startedAt: s.segs[0]?.at ?? null,
+    endedAt: s.phase === "ended" ? s.segs[s.segs.length - 1]?.end ?? null : null,
+    totals: {
+      seats: s.seats.length,
+      attended: s.everPresent.length,
+      speeches: speeches.length,
+      ms: speeches.reduce((a, x) => a + x.ms, 0),
+      motions: motions.length,
+      motionsPassed: motions.filter((m) => m.outcome === "passed").length,
+      docs: s.docs.length,
+      drs: s.docs.filter((d) => d.kind === "dr").length,
+      drsPassed: s.docs.filter((d) => d.kind === "dr" && d.status === "passed").length,
+      amends: s.amends.length,
+      amendsPassed: s.amends.filter((a) => a.status === "passed").length,
+      votes: votes.length,
+    },
+    days,
+    docs: s.docs.map((d) => ({ ...d, amends: s.amends.filter((a) => a.doc === d.id) })),
+    votes,
+    delegates,
+    silent,
+    awards: { table: awardsTable(s, rows), noms: s.awards.noms.map((n) => ({ ...n, name: seatName(s, n.seat) })), status: s.awards.status, note: s.awards.note, cols: s.awards.cols },
+  };
+}
+
+export type CommitteeReport = ReturnType<typeof committeeReport>;
+
+/** One-line live status for the organizer overview. */
+export function liveSummary(s: RoomState, now: number) {
+  const f = s.floor;
+  const present = s.seats.filter((x) => s.att[x.id] === "P" || s.att[x.id] === "PV").length;
+  let floor = "General Speakers' List";
+  let speaker: string | null = null;
+  let left: number | null = null;
+  const cur = f.k === "gsl" ? s.gsl.cur : f.k === "mod" || f.k === "tour" ? f.list.cur : null;
+  if (cur) {
+    speaker = seatName(s, cur.seat);
+    if (cur.timer.at != null) left = Math.max(0, cur.timer.dur - cur.timer.used - (now - cur.timer.at));
+  }
+  if (f.k !== "gsl") floor = s.segs[s.segs.length - 1]?.title ?? f.k;
+  if (f.k === "cotw" && f.cur) speaker = seatName(s, f.cur);
+  if (s.intro) floor = "Introducing a document";
+  if (s.vote) floor = `Voting · ${s.vote.title}`;
+  const speeches = s.log.filter((e) => e.t === "speech");
+  return {
+    phase: s.phase,
+    day: s.day,
+    floor,
+    speaker,
+    running: left != null,
+    left,
+    present,
+    seats: s.seats.length,
+    motionsPending: s.motions.length,
+    speeches: speeches.length,
+    ms: speeches.reduce((a, e) => a + (e.t === "speech" ? e.ms : 0), 0),
+    docs: s.docs.length,
+    amendsPending: s.amends.filter((a) => a.status === "pending" || a.status === "voting").length,
+    awards: s.awards.status,
+    announce: s.announce,
+    mic: { on: s.mic.on, by: s.mic.by, at: s.mic.at, req: !!s.mic.req },
+    vote: s.vote ? { title: s.vote.title, cast: Object.keys(s.vote.ballots).length, of: s.vote.seq.length, phase: s.vote.phase } : null,
+    lastAt: Math.max(s.segs[s.segs.length - 1]?.at ?? 0, ...s.log.slice(-1).map((e) => e.at)),
+  };
+}

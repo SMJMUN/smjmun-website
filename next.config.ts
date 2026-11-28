@@ -18,6 +18,13 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // SMJ Chamber used to live at /dais; keep old session links and QR codes working.
+  async redirects() {
+    return [
+      { source: "/dais", destination: "/chamber", permanent: false },
+      { source: "/dais/:path*", destination: "/chamber/:path*", permanent: false },
+    ];
+  },
   experimental: {
     optimizePackageImports: [
       "react-icons",

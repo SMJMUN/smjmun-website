@@ -18,10 +18,17 @@ export default function LayoutWrapper({
   const pathname = usePathname();
 
   const isStudio = pathname.startsWith("/studio");
+  // SMJ Live Command is an operational app with its own shell.
+  const isLiveCommand = pathname === "/session" || pathname.startsWith("/session/");
+  // SMJMUN Courses has its own shell too (the player must not sit under the
+  // fluid cursor / smooth-scroll layers).
+  const isCourses = pathname === "/courses" || pathname.startsWith("/courses/");
+  // SMJ Chamber (committee chairing console, formerly /dais) is a full-screen app as well.
+  const isDais = pathname === "/chamber" || pathname.startsWith("/chamber/") || pathname === "/dais" || pathname.startsWith("/dais/");
 
   return (
     <>
-      {!isStudio && (
+      {!isStudio && !isLiveCommand && !isCourses && !isDais && (
         <>
           <SplashCursor
             DENSITY_DISSIPATION={3.2}

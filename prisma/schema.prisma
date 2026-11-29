@@ -227,6 +227,869 @@ model NewsletterSubscriber {
   @@index([source])
 }
 
+// ════════════════════════════════════════════════════════════════════
+// SMJ LIVE COMMAND — conference operations platform (/session)
+// Operational records only. The `Registration` table above remains the
+// source of truth for registration & payment and is never written here.
+// ════════════════════════════════════════════════════════════════════
+
+enum LcStaffRole {
+  ORGANIZER
+  COMMITTEE_HEAD
+  CHAIRPERSON
+}
+
+enum LcParticipantCategory {
+  DELEGATE      // imported from a verified PAID registration
+  VIP           // manually approved, no payment record
+  COMPLIMENTARY // manually approved, no payment record
+  PRESS         // manually approved press / media
+}
+
+enum LcEligibility {
+  ELIGIBLE
+  REVIEW   // source registration changed (refund / cancel / missing): organizer must decide
+  EXCLUDED // organizer removed from the active pool
+}
+
+enum LcCommitteeStatus {
+  SETUP
+  READY
+  IN_SESSION
+  ADJOURNED
+}
+
+enum LcLiveMode {
+  IDLE
+  ROLL_CALL
+  GSL
+  MODERATED_CAUCUS
+  UNMODERATED_CAUCUS
+  VOTING
+  SUSPENDED
+}
+
+enum LcAttendanceStatus {
+  PRESENT
+  PRESENT_AND_VOTING
+  ABSENT
+  EXCUSED
+}
+
+enum LcSpeakerStatus {
+  REQUESTED
+  QUEUED
+  SPEAKING
+  SPOKEN
+  REMOVED
+  DECLINED
+}
+
+enum LcMotionType {
+  MODERATED_CAUCUS
+  UNMODERATED_CAUCUS
+  OPEN_GSL
+  SET_SPEAKING_TIME
+  EXTEND_CAUCUS
+  INTRODUCE_DOCUMENT
+  CLOSE_DEBATE
+  SUSPEND_MEETING
+  ADJOURN_MEETING
+  OTHER
+}
+
+enum LcMotionStatus {
+  SUBMITTED // delegate submitted, awaiting chair
+  PENDING   // entertained by chair, on the floor
+  VOTING
+  PASSED
+  FAILED
+  REJECTED  // ruled out of order / dilatory
+  WITHDRAWN
+}
+
+enum LcVoteType {
+  PROCEDURAL
+  SUBSTANTIVE
+}
+
+enum LcVoteThreshold {
+  SIMPLE_MAJORITY
+  TWO_THIRDS
+  UNANIMOUS
+}
+
+enum LcVoteStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum LcVoteOutcome {
+  PASSED
+  FAILED
+  VETOED
+}
+
+enum LcBallotChoice {
+  YES
+  NO
+  ABSTAIN
+}
+
+enum LcDocumentType {
+  BACKGROUND_GUIDE
+  POSITION_PAPER
+  WORKING_PAPER
+  DRAFT_RESOLUTION
+  AMENDMENT
+  OTHER
+}
+
+enum LcDocumentStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  INTRODUCED
+  PASSED
+  FAILED
+  PUBLISHED // staff-published reference material
+}
+
+enum LcDocumentVisibility {
+  COMMITTEE // all committee delegates
+  STAFF     // staff + submitting delegate only
+}
+
+enum LcTimerKind {
+  SPEAKER
+  CAUCUS
+}
+
+// ─── Identity & sessions ───────────────────────────────────────────
+
+model LcUser {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  name        String?
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sessions LcAuthSession[]
+}
+
+model LcAuthSession {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       LcUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model LcLoginCode {
+  id        String   @id @default(cuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  consumed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+// ─── Conference workspace ──────────────────────────────────────────
+
+model LcConference {
+  id                 String    @id @default(cuid())
+  sanityConferenceId String    @unique // existing Sanity conference _id (== Registration.conferenceId)
+  title              String
+  slug               String?
+  date               DateTime?
+  venue              String?
+  lastImportedAt     DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  committees   LcCommittee[]
+  participants LcParticipant[]
+  staff        LcStaffAssignment[]
+  activity     LcActivity[]
+}
+
+model LcStaffAssignment {
+  id           String       @id @default(cuid())
+  conferenceId String
+  conference   LcConference @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  email        String // lower-cased; access is granted when this email signs in
+  name         String?
+  role         LcStaffRole
+  committeeId  String? // required for COMMITTEE_HEAD / CHAIRPERSON
+  committee    LcCommittee? @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  uniqueKey    String // role:committeeId-or-conference:email
+  invitedBy    String?
+  createdAt    DateTime     @default(now())
+
+  @@unique([conferenceId, uniqueKey])
+  @@index([email])
+  @@index([committeeId])
+}
+
+model LcCommittee {
+  id               String            @id @default(cuid())
+  conferenceId     String
+  conference       LcConference      @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  name             String
+  abbreviation     String?
+  agenda           String?
+  capacity         Int               @default(30)
+  portfolios       String[] // permitted countries / portfolios
+  uniquePortfolios Boolean           @default(true)
+  vetoPortfolios   String[] // portfolios holding a substantive veto (e.g. UNSC P5)
+  status           LcCommitteeStatus @default(SETUP)
+  sortOrder        Int               @default(0)
+
+  // Rules of procedure configuration
+  defaultSpeakingTimeSec Int     @default(90)
+  substantiveAbstain     Boolean @default(true)
+
+  // Live state
+  liveMode         LcLiveMode @default(IDLE)
+  liveVersion      Int        @default(0)
+  currentSessionId String?
+  activeCaucusId   String?
+  activeVoteId     String?
+  notice           String?
+
+  // Committee Head supervision
+  rosterVerifiedAt DateTime?
+  rosterVerifiedBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  issues       LcIssue[]
+  staff        LcStaffAssignment[]
+  participants LcParticipant[]
+  sessions     LcCommitteeSession[]
+  speakers     LcSpeakerEntry[]
+  motions      LcMotion[]
+  caucuses     LcCaucus[]
+  votes        LcVote[]
+  documents    LcDocument[]
+  timers       LcTimer[]
+  activity     LcActivity[]
+
+  @@unique([conferenceId, name])
+  @@index([conferenceId])
+}
+
+model LcParticipant {
+  id             String                @id @default(cuid())
+  conferenceId   String
+  conference     LcConference          @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  registrationId String?               @unique // integration key to existing Registration.id
+  category       LcParticipantCategory @default(DELEGATE)
+  eligibility    LcEligibility         @default(ELIGIBLE)
+
+  // Snapshot of registration data (refreshed on each import)
+  firstName           String
+  lastName            String
+  email               String
+  phone               String?
+  institution         String?
+  city                String?
+  committeePreference String?
+  registrationStatus  String? // last seen source status, e.g. PAID / REFUNDED / MISSING
+
+  // Review / sync flags
+  syncIssue     String?
+  syncFlaggedAt DateTime?
+
+  // Manual-entry audit (VIP / complimentary / press)
+  approvedBy   String?
+  approvalNote String?
+
+  // Allocation
+  committeeId  String?
+  committee    LcCommittee? @relation(fields: [committeeId], references: [id], onDelete: SetNull)
+  portfolio    String?
+  portfolioKey String?      @unique // DB-enforced unique country per committee where required
+  allocatedAt  DateTime?
+  allocatedBy  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  attendance LcAttendance[]
+  speakers   LcSpeakerEntry[]
+  motions    LcMotion[]
+  ballots    LcBallot[]
+  documents  LcDocument[]
+
+  @@index([conferenceId])
+  @@index([committeeId])
+  @@index([email])
+}
+
+// ─── Live proceedings ──────────────────────────────────────────────
+
+model LcCommitteeSession {
+  id          String      @id @default(cuid())
+  committeeId String
+  committee   LcCommittee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  number      Int
+  title       String?
+  startedAt   DateTime    @default(now())
+  endedAt     DateTime?
+
+  attendance LcAttendance[]
+
+  @@unique([committeeId, number])
+}
+
+model LcAttendance {
+  id            String             @id @default(cuid())
+  sessionId     String
+  session       LcCommitteeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  participantId String
+  participant   LcParticipant      @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  status        LcAttendanceStatus
+  markedBy      String?
+  markedAt      DateTime           @default(now())
+
+  @@unique([sessionId, participantId])
+}
+
+model LcSpeakerEntry {
+  id            String          @id @default(cuid())
+  committeeId   String
+  committee     LcCommittee     @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  caucusId      String? // null = General Speakers List
+  caucus        LcCaucus?       @relation(fields: [caucusId], references: [id], onDelete: Cascade)
+  participantId String
+  participant   LcParticipant   @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  status        LcSpeakerStatus
+  position      Int             @default(0)
+  requestNote   String?
+  startedAt     DateTime?
+  endedAt       DateTime?
+  durationSec   Int?
+  createdAt     DateTime        @default(now())
+
+  @@index([committeeId, caucusId, status])
+}
+
+model LcCaucus {
+  id               String      @id @default(cuid())
+  committeeId      String
+  committee        LcCommittee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  motionId         String?
+  moderated        Boolean
+  topic            String?
+  totalDurationSec Int
+  speakingTimeSec  Int?
+  startedAt        DateTime    @default(now())
+  endedAt          DateTime?
+
+  speakers LcSpeakerEntry[]
+}
+
+model LcTimer {
+  id            String      @id @default(cuid())
+  committeeId   String
+  committee     LcCommittee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  kind          LcTimerKind
+  label         String?
+  durationMs    Int         @default(0)
+  accumulatedMs Int         @default(0) // elapsed time before the current run
+  startedAt     DateTime? // non-null while running
+
+  @@unique([committeeId, kind])
+}
+
+model LcMotion {
+  id               String         @id @default(cuid())
+  committeeId      String
+  committee        LcCommittee    @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  type             LcMotionType
+  topic            String?
+  totalDurationSec Int?
+  speakingTimeSec  Int?
+  details          String?
+  proposerId       String?
+  proposer         LcParticipant? @relation(fields: [proposerId], references: [id], onDelete: SetNull)
+  submittedBy      String // email of submitter
+  fromDelegate     Boolean        @default(false)
+  status           LcMotionStatus
+  voteId           String?
+  ruling           String?
+  createdAt        DateTime       @default(now())
+  resolvedAt       DateTime?
+
+  @@index([committeeId, status])
+}
+
+model LcVote {
+  id           String          @id @default(cuid())
+  committeeId  String
+  committee    LcCommittee     @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  title        String
+  type         LcVoteType
+  threshold    LcVoteThreshold
+  allowAbstain Boolean
+  applyVeto    Boolean         @default(false)
+  motionId     String?
+  documentId   String?
+  eligibleIds  String[] // participant ids snapshot at opening
+  status       LcVoteStatus    @default(OPEN)
+  outcome      LcVoteOutcome?
+  yes          Int             @default(0)
+  no           Int             @default(0)
+  abstain      Int             @default(0)
+  openedBy     String
+  openedAt     DateTime        @default(now())
+  closedAt     DateTime?
+
+  ballots LcBallot[]
+
+  @@index([committeeId])
+}
+
+model LcBallot {
+  id            String         @id @default(cuid())
+  voteId        String
+  vote          LcVote         @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  participantId String
+  participant   LcParticipant  @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  choice        LcBallotChoice
+  recordedBy    String // email (delegate self, or chair on behalf)
+  castAt        DateTime       @default(now())
+
+  @@unique([voteId, participantId])
+}
+
+model LcDocument {
+  id            String               @id @default(cuid())
+  committeeId   String
+  committee     LcCommittee          @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  title         String
+  type          LcDocumentType
+  status        LcDocumentStatus
+  visibility    LcDocumentVisibility @default(STAFF)
+  participantId String? // submitting delegate
+  participant   LcParticipant?       @relation(fields: [participantId], references: [id], onDelete: SetNull)
+  uploadedBy    String
+  sponsors      String?
+  reviewNote    String?
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  data          Bytes
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@index([committeeId])
+}
+
+// ─── Supervision issues (raised by Committee Heads / staff) ───────
+
+model LcIssue {
+  id            String      @id @default(cuid())
+  conferenceId  String
+  committeeId   String
+  committee     LcCommittee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  participantId String?
+  message       String
+  raisedBy      String
+  resolvedAt    DateTime?
+  resolvedBy    String?
+  resolution    String?
+  createdAt     DateTime    @default(now())
+
+  @@index([conferenceId, resolvedAt])
+  @@index([committeeId])
+}
+
+// ─── Audit / activity record ───────────────────────────────────────
+
+model LcActivity {
+  id           String       @id @default(cuid())
+  conferenceId String
+  conference   LcConference @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  committeeId  String?
+  committee    LcCommittee? @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  actor        String // email or "system"
+  type         String
+  message      String
+  createdAt    DateTime     @default(now())
+
+  @@index([conferenceId, createdAt])
+  @@index([committeeId, createdAt])
+}
+
+// ════════════════════════════════════════════════════════════════════
+// SMJMUN Courses (see docs/course-management-plan.md)
+// Separate identity from Live Command: Learner* tables, smj_learner cookie.
+// Money is integer paise. Orders snapshot price + duration.
+// ════════════════════════════════════════════════════════════════════
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum LessonStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum VideoStatus {
+  AWAITING_UPLOAD
+  UPLOADING
+  PROCESSING
+  PLAYABLE
+  READY
+  FAILED
+  DELETED
+}
+
+model Course {
+  id                String       @id @default(cuid())
+  slug              String       @unique
+  title             String
+  subtitle          String?
+  description       String       @db.Text
+  coverImageUrl     String?
+  level             String?
+  status            CourseStatus @default(DRAFT)
+  bunnyCollectionId String?
+  sortOrder         Int          @default(0)
+  publishedAt       DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  modules     CourseModule[]
+  lessons     Lesson[]
+  plans       CoursePlan[]
+  enrollments Enrollment[]
+  orders      CourseOrder[]
+  coverImage  CourseCoverImage?
+  feedback    CourseFeedback[]
+
+  @@index([status, sortOrder])
+}
+
+/// Uploaded course cover (small image, served by /api/courses/covers/[courseId]).
+model CourseCoverImage {
+  courseId    String   @id
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  contentType String
+  bytes       Bytes
+  updatedAt   DateTime @updatedAt
+}
+
+model CourseModule {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  sortOrder Int      @default(0)
+  lessons   Lesson[]
+
+  @@index([courseId, sortOrder])
+}
+
+model Lesson {
+  id          String        @id @default(cuid())
+  courseId    String
+  course      Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  moduleId    String?
+  module      CourseModule? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  title       String
+  description String?       @db.Text
+  sortOrder   Int           @default(0)
+  isPreview   Boolean       @default(false)
+  status      LessonStatus  @default(DRAFT)
+  videoId     String?       @unique
+  video       Video?        @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  progress LessonProgress[]
+  comments LessonComment[]
+  feedback CourseFeedback[]
+
+  @@index([courseId, sortOrder])
+}
+
+model Video {
+  id                   String      @id @default(cuid())
+  provider             String      @default("bunny")
+  providerVideoId      String      @unique
+  providerLibraryId    String
+  title                String
+  status               VideoStatus @default(AWAITING_UPLOAD)
+  durationSec          Int?
+  encodeProgress       Int         @default(0)
+  availableResolutions String?
+  thumbnailUrl         String?
+  errorMessage         String?
+  uploadedByEmail      String
+  lastEventAt          DateTime?
+  /// Replacement upload: swapped onto this lesson once PLAYABLE/READY.
+  pendingLessonId      String?
+  /// Set when a lesson stops using this video; cron deletes it after 7 days.
+  detachedAt           DateTime?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  lesson Lesson?
+
+  @@index([status, createdAt])
+  @@index([pendingLessonId])
+  @@index([detachedAt])
+}
+
+model BunnyWebhookEvent {
+  eventId    String   @id
+  videoGuid  String
+  status     Int
+  receivedAt DateTime @default(now())
+}
+
+model CoursePlan {
+  id           String   @id @default(cuid())
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  name         String
+  pricePaise   Int
+  currency     String   @default("INR")
+  durationDays Int?
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orders CourseOrder[]
+
+  @@index([courseId, isActive])
+}
+
+enum CourseOrderStatus {
+  CREATED
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  ABANDONED
+}
+
+model CourseOrder {
+  id                   String            @id @default(cuid())
+  learnerId            String
+  learner              Learner           @relation(fields: [learnerId], references: [id])
+  courseId             String
+  course               Course            @relation(fields: [courseId], references: [id])
+  planId               String
+  plan                 CoursePlan        @relation(fields: [planId], references: [id])
+  amountPaise          Int
+  currency             String
+  durationDaysSnapshot Int?
+  planNameSnapshot     String
+  hdfcOrderId          String            @unique
+  paymentUrl           String?
+  status               CourseOrderStatus @default(CREATED)
+  hdfcStatus           String?
+  paymentId            String?
+  paidAt               DateTime?
+  flaggedReason        String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  @@index([learnerId, createdAt])
+  @@index([status, createdAt])
+  @@index([courseId, createdAt])
+}
+
+enum EnrollmentSource {
+  PURCHASE
+  ADMIN_GRANT
+}
+
+model Enrollment {
+  id              String           @id @default(cuid())
+  learnerId       String
+  learner         Learner          @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  courseId        String
+  course          Course           @relation(fields: [courseId], references: [id])
+  startsAt        DateTime
+  expiresAt       DateTime?
+  source          EnrollmentSource
+  revokedAt       DateTime?
+  revokedReason   String?
+  /// 3-day expiry reminder sent for the current expiresAt.
+  remindedAt      DateTime?
+  /// "Access ended" notice sent for the current expiresAt.
+  expiredNoticeAt DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([learnerId, courseId])
+  @@index([expiresAt])
+  @@index([courseId])
+}
+
+model Learner {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  name        String?
+  phone       String?
+  /// Profile photo from Google sign-in (shown next to comments).
+  avatarUrl   String?
+  /// Google account id ("sub") once the learner has used Google sign-in.
+  googleSub   String?   @unique
+  lockedUntil DateTime?
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sessions     LearnerSession[]
+  enrollments  Enrollment[]
+  orders       CourseOrder[]
+  progress     LessonProgress[]
+  comments     LessonComment[]
+  commentLikes LessonCommentLike[]
+  feedback     CourseFeedback[]
+}
+
+model LearnerSession {
+  id            String    @id @default(cuid())
+  learnerId     String
+  learner       Learner   @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  tokenHash     String    @unique
+  userAgent     String?
+  ipHash        String?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  /// SIGNED_IN_ELSEWHERE | LOGOUT | ADMIN | EXPIRED
+  revokedReason String?
+  /// Most recently playing browser tab (P9: one tab plays at a time).
+  activeTabId   String?
+  activeTabAt   DateTime?
+
+  @@index([learnerId, revokedAt])
+}
+
+model LearnerLoginCode {
+  id        String   @id @default(cuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  consumed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}
+
+model LessonProgress {
+  learnerId   String
+  learner     Learner  @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  positionSec Int      @default(0)
+  /// Furthest point reached by normal playback. Learners may seek back,
+  /// never past this (no skipping ahead). Server-enforced in progress.ts.
+  maxPositionSec Int   @default(0)
+  watchedSec  Int      @default(0)
+  completed   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@id([learnerId, lessonId])
+  @@index([lessonId])
+}
+
+model CourseAuditLog {
+  id         String   @id @default(cuid())
+  actorEmail String
+  action     String
+  entityType String
+  entityId   String
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// ─── Lesson discussion + course feedback ─────────────────────────────
+
+model LessonComment {
+  id        String    @id @default(cuid())
+  lessonId  String
+  lesson    Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  learnerId String
+  learner   Learner   @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  /// One level of replies: a reply's parent is always a top-level comment.
+  parentId  String?
+  parent    LessonComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   LessonComment[] @relation("CommentReplies")
+  body      String    @db.Text
+  likeCount Int       @default(0)
+  editedAt  DateTime?
+  /// Soft delete (by the author or an admin); the text is wiped.
+  deletedAt DateTime?
+  deletedBy String?
+  createdAt DateTime  @default(now())
+
+  likes LessonCommentLike[]
+
+  @@index([lessonId, parentId, createdAt])
+  @@index([learnerId, createdAt])
+}
+
+model LessonCommentLike {
+  commentId String
+  comment   LessonComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  learnerId String
+  learner   Learner       @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@id([commentId, learnerId])
+}
+
+model CourseFeedback {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  /// The lesson the learner was watching when they gave feedback (optional).
+  lessonId  String?
+  lesson    Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  learnerId String
+  learner   Learner  @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  /// 1–5 stars.
+  rating    Int
+  message   String   @db.Text
+  /// When the founder/owner notification email was sent.
+  emailedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([courseId, createdAt])
+  @@index([learnerId, createdAt])
+}
+
+
 // ─── Blog comments ─────────────────────────────────────────────────
 // Public comments on /blogs/[slug]. Posts live in Sanity, so comments key on
 // the post slug. Set BLOG_COMMENTS_MODERATION=true to hold new comments as

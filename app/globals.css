@@ -1,6 +1,10 @@
 @import "tailwindcss";
+/* Don't scan helper/tooling folders for class names (scratch/ contains its own node_modules). */
+@source not "../scratch";
+@source not "../scripts";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./styles/site.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -746,7 +750,7 @@
      * The image column md:min-h-[600px] creates excessive height at 1024px.
      */
     .tablet-founder-img {
-      min-height: 480px !important;
+      min-height: 0 !important;
     }
 
     /*
@@ -878,7 +882,7 @@
      * Reduce it to allow the layout to breathe better.
      */
     .founder-portrait-tablet {
-      min-height: 420px !important;
+      min-height: 0 !important;
     }
 
     /*
@@ -1315,4 +1319,35 @@ body {
 
 body {
   font-family: var(--font-montserrat);
+}
+
+/* ============================================
+   Courses: typography matches the site menu (desktop nav overlay)
+   (Playfair Display Regular with tight tracking for display text;
+   Montserrat for UI). Unlayered on purpose so it wins over font-bold
+   utilities on serif text inside /courses.
+   ============================================ */
+.courses-theme :is(h1, h2, h3, h4, h5, h6),
+.courses-theme [class*="font-playfair"]:not([data-wordmark]) {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+}
+
+/* Courses uses the Dais paper palette (cream page, ink text, warm hairlines).
+   Tokens give utilities like bg-cream, bg-paper, text-ink/60, border-line. */
+@theme inline {
+  --color-ink: #18171c;
+  --color-cream: #f7f1e9;
+  --color-cream-2: #efe5d7;
+  --color-paper: #fffdf9;
+  --color-line: #e5d8c6;
+  --color-line-2: #d8c7b0;
+}
+/* The marketing base layer paints every <p> white and headings navy; inside
+   Courses they inherit the ink colour instead (utilities still override). */
+@layer base {
+  .courses-theme :is(p, h1, h2, h3, h4, h5, h6) {
+    color: inherit;
+  }
 }

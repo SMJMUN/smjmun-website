@@ -1,0 +1,292 @@
+/* ════════════════════════════════════════════════════════════════════
+   SMJMUN site system (redesign). Uses the existing tokens only:
+   charcoal #0A0A0A / #111 / #171717, gold #BB8B57, crimson #83090E,
+   Playfair (display) + Montserrat (body). Nothing here changes the theme;
+   it adds motion, texture and layout primitives that are cheap to run:
+   one IntersectionObserver + CSS transitions, no animation library.
+   ════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+:root {
+  --site-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --site-gold-soft: rgb(187 139 87 / 0.14);
+  --site-line: rgb(255 255 255 / 0.08);
+  --site-line-gold: rgb(187 139 87 / 0.28);
+}
+
+/* ── Scroll reveal ────────────────────────────────────────────────────
+   Hidden only after the inline <head> script has added `.js`, so content
+   never stays invisible without JS. `--d` staggers, `--rx/--ry` direction. */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translate3d(var(--rx, 0), var(--ry, 22px), 0);
+  transition:
+    opacity var(--rdur, 700ms) var(--site-ease),
+    transform var(--rdur, 700ms) var(--site-ease);
+  transition-delay: calc(var(--d, 0) * 90ms + var(--rdelay, 0ms));
+}
+.js [data-reveal][data-in] {
+  opacity: 1;
+  transform: none;
+}
+/* Image unmask: the photo wipes in from the top. The clip sits on the
+   children, never on the observed element: IntersectionObserver honours the
+   target's own clip-path, so a fully clipped target would never "intersect". */
+.js [data-reveal="mask"] { opacity: 1; transform: none; }
+.js [data-reveal="mask"] > * {
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path 1100ms var(--site-ease);
+  transition-delay: calc(var(--d, 0) * 90ms);
+}
+.js [data-reveal="mask"][data-in] > * { clip-path: inset(0 0 0 0); }
+
+/* Hero entrance, CSS only, runs once on load. */
+@keyframes site-rise {
+  from { opacity: 0; transform: translate3d(0, 26px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes site-line-in {
+  from { transform: translate3d(0, 105%, 0); }
+  to { transform: none; }
+}
+.site-rise { animation: site-rise 900ms var(--site-ease) both; animation-delay: calc(var(--d, 0) * 110ms); }
+/* Each hero line slides up out of its own clipped row. */
+.site-line { display: block; overflow: hidden; padding-bottom: 0.06em; }
+.site-line > span { display: block; animation: site-line-in 1000ms var(--site-ease) both; animation-delay: calc(var(--d, 0) * 120ms + 150ms); }
+
+/* ── Kicker label: gold square + spaced caps (Accerra pattern, SMJ colours) */
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ds-gold);
+}
+.kicker::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.kicker[data-index]::after {
+  content: attr(data-index);
+  margin-left: 6px;
+  color: rgb(255 255 255 / 0.35);
+  letter-spacing: 0.12em;
+}
+
+/* Display headings: Playfair, tight, balanced. */
+.display {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+  text-wrap: balance;
+  color: #fff;
+}
+.display em { font-style: italic; color: var(--ds-gold); }
+
+/* ── Film grain. One SVG tile, rasterised once — free while scrolling. */
+.grain { position: relative; isolation: isolate; }
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Hairline rules and the dotted backdrop as static backgrounds (no fixed layers). */
+.rule-top { border-top: 1px solid var(--site-line); }
+.dot-field {
+  background-image: radial-gradient(rgb(187 139 87 / 0.13) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+/* Cheap glow: a pre-softened radial gradient instead of filter: blur(180px). */
+.glow-gold {
+  background: radial-gradient(closest-side, rgb(187 139 87 / 0.16), rgb(187 139 87 / 0.05) 55%, transparent);
+}
+
+/* ── Frame: photo with a thin gold keyline and corner ticks. */
+.frame {
+  position: relative;
+  overflow: hidden;
+  background: #171717;
+  border-radius: var(--ds-radius-sm);
+  outline: 1px solid var(--site-line);
+  outline-offset: -1px;
+}
+.frame-ticks::before,
+.frame-ticks::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  border-color: var(--ds-gold);
+  pointer-events: none;
+}
+.frame-ticks::before { top: 10px; left: 10px; border-top: 1px solid; border-left: 1px solid; }
+.frame-ticks::after { right: 10px; bottom: 10px; border-right: 1px solid; border-bottom: 1px solid; }
+.frame img { transition: transform 1200ms var(--site-ease), filter 600ms var(--site-ease); }
+.group:hover .frame img,
+.frame:hover img { transform: scale(1.045); }
+
+/* ── Panel: the surface card used across sections. */
+.panel {
+  background: linear-gradient(180deg, #151515, #111);
+  border: 1px solid var(--site-line);
+  border-radius: var(--ds-radius-md);
+  transition: border-color 350ms var(--site-ease), transform 350ms var(--site-ease);
+}
+.panel-hover:hover { border-color: var(--site-line-gold); transform: translateY(-3px); }
+
+/* ── Arrow link (text). */
+.arrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #fff;
+  transition: color 300ms var(--site-ease);
+}
+.arrow-link .arrow-box {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--site-line-gold);
+  color: var(--ds-gold);
+  transition: background 300ms var(--site-ease), color 300ms, transform 300ms var(--site-ease);
+}
+.arrow-link:hover { color: var(--ds-gold); }
+.arrow-link:hover .arrow-box { background: var(--ds-gold); color: #0a0a0a; transform: translateX(3px); }
+
+/* ── Marquee (CSS only, pauses on hover / offscreen via content-visibility). */
+@keyframes site-marquee { to { transform: translate3d(-50%, 0, 0); } }
+.marquee { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.marquee-track { display: flex; width: max-content; animation: site-marquee var(--marquee-dur, 40s) linear infinite; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+
+/* ── Animated icons. Small, meaningful motion: draw-on when revealed,
+   a nudge on hover. Applied to lucide SVGs via <Icon>. */
+.ico { display: inline-block; flex: none; transition: transform 400ms var(--site-ease), color 300ms; }
+.ico-draw path, .ico-draw line, .ico-draw polyline, .ico-draw circle, .ico-draw rect, .ico-draw polygon {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 0;
+}
+.js [data-reveal] .ico-draw :is(path, line, polyline, circle, rect, polygon) { stroke-dashoffset: 60; transition: stroke-dashoffset 1400ms var(--site-ease) 250ms; }
+.js [data-reveal][data-in] .ico-draw :is(path, line, polyline, circle, rect, polygon) { stroke-dashoffset: 0; }
+.group:hover .ico-nudge { transform: translateX(3px); }
+.group:hover .ico-lift { transform: translateY(-3px); }
+.group:hover .ico-spin { transform: rotate(90deg); }
+.group:hover .ico-tilt { transform: rotate(-12deg) scale(1.08); }
+@keyframes ico-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+.ico-pulse { animation: ico-pulse 2.4s ease-in-out infinite; }
+/* Icon tile: the gold-bordered square every feature icon sits in. */
+.ico-tile {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  border: 1px solid var(--site-line-gold);
+  background: var(--site-gold-soft);
+  color: var(--ds-gold);
+  transition: background 350ms var(--site-ease), color 350ms, transform 350ms var(--site-ease);
+}
+.group:hover .ico-tile { background: var(--ds-gold); color: #0a0a0a; transform: rotate(-6deg); }
+
+/* ── World map (static SVG, CSS-animated). */
+.map-dots { stroke: rgb(255 255 255 / 0.16); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.map-land { fill: rgb(255 255 255 / 0.025); stroke: rgb(255 255 255 / 0.1); stroke-width: 0.6; }
+.map-india { fill: rgb(187 139 87 / 0.22); stroke: var(--ds-gold); stroke-width: 0.8; }
+.map-arc { fill: none; stroke: url(#arc-grad); stroke-width: 1.4; stroke-linecap: round; }
+.js .map-arc { stroke-dasharray: var(--len) var(--len); stroke-dashoffset: var(--len); }
+.js [data-in] .map-arc { stroke-dashoffset: 0; transition: stroke-dashoffset 1800ms var(--site-ease); transition-delay: calc(var(--i) * 180ms + 300ms); }
+@keyframes map-travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.map-pulse { transform-box: fill-box; transform-origin: center; animation: map-ping 2.6s ease-out infinite; animation-delay: calc(var(--i, 0) * 0.35s); }
+@keyframes map-ping { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(3.2); opacity: 0; } }
+.map-label {
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  fill: rgb(255 255 255 / 0.82);
+}
+/* Pause infinite map/marquee loops when off screen (set by the observer). */
+[data-paused] .map-pulse,
+[data-paused] .marquee-track,
+[data-paused] .ico-pulse { animation-play-state: paused; }
+
+/* ── Gallery: justified masonry with CSS columns + lightbox. */
+.masonry { columns: 1; column-gap: 14px; }
+@media (min-width: 640px) { .masonry { columns: 2; } }
+@media (min-width: 1024px) { .masonry { columns: 3; } }
+@media (min-width: 1440px) { .masonry { columns: 4; } }
+.masonry > * { break-inside: avoid; margin-bottom: 14px; }
+
+/* Long-section rendering skip: browsers skip layout/paint offscreen. */
+.cv-auto { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+/* Text link underline that draws in. */
+.u-link { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 400ms var(--site-ease); }
+.u-link:hover { background-size: 100% 1px; }
+
+/* ── Hero slideshow (CSS clock). */
+@keyframes hero-fade { 0% { opacity: 0; } 8% { opacity: 1; } 33.3% { opacity: 1; } 41.3% { opacity: 0; } 100% { opacity: 0; } }
+.hero-slide { opacity: 0; animation: hero-fade var(--cycle, 12s) linear infinite both; }
+@keyframes hero-seg { 0% { transform: scaleX(0); } 33.3% { transform: scaleX(1); } 33.4%, 100% { transform: scaleX(0); } }
+.hero-seg { transform: scaleX(0); animation: hero-seg var(--cycle, 12s) linear infinite both; }
+@keyframes hero-kb { from { transform: scale(1.06); } to { transform: scale(1); } }
+.hero-kenburns { animation: hero-kb 9s var(--site-ease) both; }
+@keyframes ico-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+.ico-bob { animation: ico-bob 2s ease-in-out infinite; }
+[data-paused] .hero-slide, [data-paused] .hero-seg, [data-paused] .ico-bob { animation-play-state: paused; }
+
+/* Wordmark photo cycle: 4 layers, 6s loop. */
+@keyframes wordmark-cycle { 0% { opacity: 0; } 5% { opacity: 1; } 25% { opacity: 1; } 30% { opacity: 0; } 100% { opacity: 0; } }
+.wordmark-cycle { opacity: 0; animation: wordmark-cycle 6s linear infinite both; }
+[data-paused] .wordmark-cycle { animation-play-state: paused; }
+
+/* About: ladder connector draws across when revealed. */
+.js [data-reveal] .ladder-line { transform: scaleX(0); transition: transform 1600ms var(--site-ease) 200ms; }
+.js [data-reveal][data-in] .ladder-line { transform: none; }
+
+/* Gallery wall: vertical drifting columns. */
+@keyframes wall-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -50%, 0); } }
+.wall-col { animation: wall-drift var(--wall-dur, 50s) linear infinite; animation-direction: var(--wall-dir, normal); will-change: transform; }
+[data-paused] .wall-col { animation-play-state: paused; }
+
+/* Comment like: heart pop. */
+@keyframes like-pop { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 100% { transform: scale(1); } }
+.like-pop { animation: like-pop 450ms var(--site-ease); }
+
+/* FadeIn (on mount). */
+@keyframes fade-in { from { opacity: 0; transform: var(--fi-from, none); } to { opacity: 1; transform: none; } }
+.fade-in { animation: fade-in 700ms var(--site-ease) both; }
+
+/* Home wordmark: SMJ photo frames (3 frames; duration/delay set inline). */
+@keyframes smj-frame { 0% { opacity: 0; } 5% { opacity: 1; } 33.3% { opacity: 1; } 38.3% { opacity: 0; } 100% { opacity: 0; } }
+.smj-frame { opacity: 0; animation: smj-frame 9s linear infinite both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal], .js [data-reveal="mask"] > * { opacity: 1; transform: none; clip-path: none; transition: none; }
+  .site-rise, .site-line > span, .marquee-track, .map-pulse, .ico-pulse, .hero-kenburns, .ico-bob, .wall-col, .fade-in, .smj-frame { animation: none !important; }
+  .js .map-arc { stroke-dashoffset: 0; }
+  .smj-frame:nth-child(2) { opacity: 1; }
+}
+}

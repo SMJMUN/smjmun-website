@@ -62,21 +62,21 @@ export default function CTASection() {
   return (
     <section
       id="contact"
-      className="relative overflow-hidden py-24 lg:min-h-[78vh] flex items-center"
+      className="relative overflow-hidden py-32 lg:min-h-[88vh] flex items-center"
       style={{
-        background: 'linear-gradient(to bottom, #5b0207, #73060b, #83090e)',
+        background: 'linear-gradient(to bottom, #0A0A0A 0%, #3a0306 14%, #5b0207 28%, #73060b 55%, #5b0207 82%, #0A0A0A 100%)',
       }}
     >
       {/* Top gradient edge */}
       <div
         className="absolute top-0 left-0 right-0 h-20 pointer-events-none z-10"
-        style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, transparent 100%)' }}
+        style={{ background: 'transparent' }}
       />
 
       {/* Bottom gradient edge */}
       <div
         className="absolute bottom-0 left-0 right-0 h-20 pointer-events-none z-10"
-        style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.35) 0%, transparent 100%)' }}
+        style={{ background: 'transparent' }}
       />
 
       {/* Watermark */}

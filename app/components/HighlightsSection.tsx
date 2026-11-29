@@ -13,8 +13,8 @@ const HIGHLIGHTS_URLS = [
 
 export default function HighlightsSection() {
   return (
-    <section className="relative w-full py-16 md:py-24 bg-[#0A0A0A] overflow-hidden">
-      <div className="max-w-[1440px] mx-auto px-6 md:px-12">
+    <section className="relative w-full py-16 md:py-24 bg-transparent overflow-hidden">
+      <div className="max-w-[1280px] mx-auto px-6 md:px-12 lg:px-16">
         <Reveal className="mb-12 text-center">
           <h2 className="text-3xl md:text-5xl font-[family-name:var(--font-playfair)] font-bold text-white mb-4">
             View Highlights

@@ -7,7 +7,7 @@ const partners = [
     logo: '/images/ips-logo-updated.webp',
   },
   {
-    name: 'VIT',
+    name: 'VITS',
     logo: '/images/vit-logo-2-nobg.webp',
   },
 ];

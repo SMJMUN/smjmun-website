@@ -165,12 +165,12 @@ export default function OurProgramsSection() {
         {/* Top gradient fade */}
         <div
           className="absolute top-0 left-0 right-0 h-20 pointer-events-none z-10"
-          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, transparent 100%)' }}
+          style={{ background: 'linear-gradient(to bottom, #0A0A0A 0%, transparent 100%)' }}
         />
         {/* Bottom gradient fade */}
         <div
           className="absolute bottom-0 left-0 right-0 h-20 pointer-events-none z-10"
-          style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.35) 0%, transparent 100%)' }}
+          style={{ background: 'linear-gradient(to top, #0A0A0A 0%, transparent 100%)' }}
         />
 
         {/* ── Crossfading background images ─────────────────────────── */}
@@ -213,21 +213,22 @@ export default function OurProgramsSection() {
 
             {/* ── LEFT: heading + body + CTA (desktop) ──────────────── */}
             <div
-              className="hidden lg:flex flex-col justify-center tablet-programs-left"
-              style={{ flex: '0 0 auto', width: 'min(900px, 100%)', padding: '64px 100px' }}
+              className="hidden lg:flex flex-col justify-start tablet-programs-left"
+              style={{ flex: '0 0 auto', width: 'min(900px, 100%)', padding: 'clamp(120px, 17vh, 170px) 100px 64px' }}
             >
               <div>
                 {/* Section label */}
-                <div className="flex items-center gap-3 mb-8">
+                {/* Pinned at a fixed height: it no longer moves when the text length changes */}
+                <div className="flex items-center gap-4 mb-8">
                   <Image
                     src="/images/SMJMUNLOGOFILE.png"
                     alt=""
-                    width={44}
-                    height={44}
-                    style={{ width: '44px', height: '44px' }}
+                    width={60}
+                    height={60}
+                    style={{ width: '60px', height: '60px' }}
                   />
                   <span
-                    className="section-label text-2xl md:text-[13px]"
+                    className="section-label text-2xl md:text-[15px]"
                     style={{ letterSpacing: "0.22em" }}
                     aria-label="Our Programs"
                   >
@@ -250,22 +251,21 @@ export default function OurProgramsSection() {
                 </h2>
 
                 {/* Body */}
-                <div style={{ maxWidth: '460px' }}>
-                  {active.body.map((para, idx) => (
-                    <p
-                      key={idx}
-                      className="text-[#B8B8B8]"
-                      style={{
-                        fontFamily: 'var(--font-body), system-ui, sans-serif',
-                        fontSize: 'clamp(14px, 1.1vw, 17px)',
-                        lineHeight: 1.75,
-                        fontWeight: 400,
-                        margin: idx < active.body.length - 1 ? '0 0 16px' : '0',
-                      }}
-                    >
-                      {para}
-                    </p>
-                  ))}
+                {/* Fixed 4-line block: same height for every program, so the
+                    CTA never jumps. The full text lives on each program page. */}
+                <div style={{ maxWidth: '480px' }}>
+                  <p
+                    className="text-[#B8B8B8] line-clamp-4"
+                    style={{
+                      fontFamily: 'var(--font-body), system-ui, sans-serif',
+                      fontSize: 'clamp(14px, 1.1vw, 17px)',
+                      lineHeight: 1.75,
+                      fontWeight: 400,
+                      minHeight: '7em',
+                    }}
+                  >
+                    {active.body[0]}
+                  </p>
                 </div>
 
                 {/* CTA */}

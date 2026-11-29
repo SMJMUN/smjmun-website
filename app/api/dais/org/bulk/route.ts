@@ -1,0 +1,76 @@
+import { z } from "zod";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { badRequest, parseBody, route } from "@/lib/live-command/http";
+import { findCommittee } from "@/lib/dais/countries";
+import { newRoomState } from "@/lib/dais/defaults";
+import { apply, EngineError, uid } from "@/lib/dais/engine";
+import { newChairPassword, newRoomCode, requireOrganizer } from "@/lib/dais/server";
+import type { RoomState } from "@/lib/dais/types";
+
+export const dynamic = "force-dynamic";
+
+const seat = z.object({
+  name: z.string().trim().min(1).max(80),
+  person: z.string().trim().max(80).optional(),
+  school: z.string().trim().max(120).optional(),
+  observer: z.boolean().optional(),
+});
+const committee = z.object({
+  short: z.string().trim().min(1).max(60),
+  topic: z.string().trim().max(200).default(""),
+  chairs: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
+  seats: z.array(seat).max(400).default([]),
+});
+const schema = z.object({
+  event: z.string().trim().max(80).default(""),
+  committees: z.array(committee).min(1).max(40),
+});
+
+/**
+ * Organizer setup in one go: create every committee of a conference with its
+ * agenda, Executive Board and allotted delegates (country + student + school),
+ * usually from an allotment spreadsheet. Returns each room's codes.
+ */
+export const POST = route(async (request) => {
+  const a = await requireOrganizer();
+  const body = await parseBody(request, schema);
+  const sys = { kind: "system" as const };
+  const created: { short: string; code: string; chairPassword: string; seats: number }[] = [];
+  for (const c of body.committees) {
+    let state: RoomState = newRoomState();
+    const preset = findCommittee(c.short);
+    const now = Date.now();
+    try {
+      state = apply(state, { type: "committee.set", short: preset?.short ?? c.short, full: preset?.full ?? "", icon: preset?.icon ?? "un", topic: c.topic }, { now, actor: sys });
+      state = apply(state, { type: "chairs.set", chairs: c.chairs.map((name) => ({ id: uid("c"), name })) }, { now, actor: sys });
+      state = apply(state, { type: "seats.add", seats: c.seats.map((x) => ({ id: uid("s"), ...x })) }, { now, actor: sys });
+      if (body.event) state = apply(state, { type: "event.set", event: body.event }, { now, actor: sys });
+      if (preset?.short === "UNSC") state = apply(state, { type: "settings.patch", section: "voting", value: { veto: "p5" } }, { now, actor: sys });
+    } catch (e) {
+      if (e instanceof EngineError) throw badRequest(`${c.short}: ${e.message}`);
+      throw e;
+    }
+    let done = false;
+    for (let attempt = 0; attempt < 5 && !done; attempt++) {
+      try {
+        const room = await db.daisRoom.create({
+          data: {
+            code: newRoomCode(),
+            chairPassword: newChairPassword(),
+            ownerEmail: a.user.email,
+            title: [state.committee.short, state.committee.topic].filter(Boolean).join(" · ").slice(0, 200),
+            state: state as unknown as Prisma.InputJsonValue,
+          },
+          select: { code: true, chairPassword: true },
+        });
+        created.push({ short: state.committee.short, code: room.code, chairPassword: room.chairPassword, seats: state.seats.length });
+        done = true;
+      } catch (e) {
+        if ((e as { code?: string }).code !== "P2002") throw e;
+      }
+    }
+    if (!done) throw new Error("Could not allocate a session code.");
+  }
+  return { created };
+});

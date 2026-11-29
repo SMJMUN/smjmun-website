@@ -128,7 +128,7 @@ export default function HeroSection() {
           left: 0,
           right: 0,
           height: '200px',
-          background: 'linear-gradient(to top, rgba(10,10,10,0.9), transparent)',
+          background: 'linear-gradient(to top, #0A0A0A, transparent)',
           zIndex: 2,
         }}
       />

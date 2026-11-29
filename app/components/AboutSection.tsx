@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 
 export default function AboutHero() {
   return (
-    <section className="relative h-screen overflow-hidden bg-[#0A0A0A]">
+    <section className="relative h-screen overflow-hidden bg-transparent">
       {/* Background Image */}
       <div className="absolute inset-0">
         <Image
@@ -20,6 +20,10 @@ export default function AboutHero() {
 
         {/* Left Fade */}
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/75 to-transparent" />
+
+        {/* Feathered edges so the photo melts into the page instead of cutting it */}
+        <div className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-[#0A0A0A] to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#0A0A0A] to-transparent" />
       </div>
 
       {/* Content */}

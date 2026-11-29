@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
     "expresscheckout-nodejs",
   ],
   images: {
+    // AVIF first (~30-50% smaller than WebP for photos), WebP fallback.
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
     qualities: [25, 50, 75, 80, 85, 100],
     remotePatterns: [
       {

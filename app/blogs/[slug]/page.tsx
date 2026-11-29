@@ -10,6 +10,7 @@ import ArticleCover from "./components/ArticleCover";
 import ArticleContent from "./components/ArticleContent";
 import AuthorCard from "./components/AuthorCard";
 import RelatedArticles from "./components/RelatedArticles";
+import Comments from "./components/Comments";
 
 // ─── Static Params ──────────────────────────────────────────────────────────
 export async function generateStaticParams() {
@@ -155,6 +156,7 @@ export default async function BlogPostPage({
         {/* {post.author && <AuthorCard author={post.author} />} */}
 
         {/* Section 5: Related Articles */}
+        <Comments slug={post.slug.current} />
         <RelatedArticles currentPost={post} allPosts={allPosts} />
       </main>
       <Footer />

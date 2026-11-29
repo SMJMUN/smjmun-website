@@ -226,3 +226,30 @@ model NewsletterSubscriber {
   @@index([status])
   @@index([source])
 }
+
+// ─── Blog comments ─────────────────────────────────────────────────
+// Public comments on /blogs/[slug]. Posts live in Sanity, so comments key on
+// the post slug. Set BLOG_COMMENTS_MODERATION=true to hold new comments as
+// PENDING until approved (e.g. in Prisma Studio).
+
+enum CommentStatus {
+  VISIBLE
+  PENDING
+  HIDDEN
+}
+
+model BlogComment {
+  id        String        @id @default(cuid())
+  postSlug  String        @db.VarChar(200)
+  parentId  String?
+  parent    BlogComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   BlogComment[] @relation("CommentReplies")
+  name      String        @db.VarChar(80)
+  body      String        @db.VarChar(2000)
+  status    CommentStatus @default(VISIBLE)
+  likes     Int           @default(0)
+  ipHash    String?       @db.VarChar(64)
+  createdAt DateTime      @default(now())
+
+  @@index([postSlug, status, createdAt])
+}

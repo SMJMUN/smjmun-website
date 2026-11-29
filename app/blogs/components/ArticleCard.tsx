@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { urlFor } from "@/lib/sanity/image";
 import type { Blog } from "@/lib/sanity/blog/types";
+import { ArrowUpRight } from "lucide-react";
 
 function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString("en-IN", {
@@ -74,88 +75,30 @@ export default function ArticleCard({ post, variant = "default" }: ArticleCardPr
   }
 
   return (
-    <article className="group flex flex-col bg-[#1A1A1A] rounded-md border-white/10 hover:border-gold/40 transition-all duration-500 hover:-translate-y-1">
-      {/* Image */}
-      <Link
-        href={`/blogs/${post.slug.current}`}
-        className="block relative rounded-md overflow-hidden"
-        style={{ aspectRatio: "16 / 10" }}
-        tabIndex={-1}
-        aria-hidden="true"
-      >
+    <article className="group panel panel-hover flex h-full flex-col overflow-hidden">
+      <Link href={`/blogs/${post.slug.current}`} className="relative block aspect-[16/10] overflow-hidden" tabIndex={-1} aria-hidden>
         {coverUrl ? (
-          <Image
-            src={coverUrl}
-            alt={post.title}
-            fill
-            unoptimized
-            sizes="(max-width: 768px) 100vw, 600px"
-            className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-          />
+          <Image src={coverUrl} alt="" fill unoptimized sizes="(max-width:640px) 100vw, 40vw" className="object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.05]" />
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-[#1A1A1A] to-[#1A1A1A]/70 flex items-center justify-center">
-            <span className="font-serif text-gold/40 text-4xl italic">SMJ</span>
-          </div>
+          <div className="h-full w-full bg-[linear-gradient(135deg,#171717,rgba(187,139,87,.1))]" />
         )}
-
-        {/* Gold rule at bottom of image */}
-        <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-gold/0 group-hover:bg-gold/60 transition-all duration-500" />
+        <span className="absolute left-4 top-4 rounded-full bg-[#BB8B57] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-black">{category}</span>
       </Link>
-
-      {/* Content */}
-      <div className="flex flex-col flex-1 p-6 lg:p-7">
-        {/* Category + reading time */}
-        <div className="flex items-center gap-3 mb-4">
-          <span className="font-sans text-[10px] font-600 tracking-[0.18em] uppercase text-gold">
-            {category}
-          </span>
-          <span className="w-1 h-1 rounded-full bg-gold/40 inline-block" />
-          <span className="font-sans text-[10px] text-white/35 tracking-wide">
-            {readTime}
-          </span>
-        </div>
-
-        {/* Title */}
-        <h3 className="flex-1 font-serif text-[19px] lg:text-[21px] font-bold leading-[1.25] tracking-[-0.01em] text-white mb-3 group-hover:text-white/80 transition-colors duration-300">
-          <Link href={`/blogs/${post.slug.current}`} className="no-underline">
-            {post.title}
-          </Link>
+      <div className="flex flex-1 flex-col p-6">
+        <p className="text-[11px] uppercase tracking-[0.16em] text-[#7A7A7A]">
+          {post.publishedAt ? formatDate(post.publishedAt) : ""} · {readTime}
+        </p>
+        <h3 className="mt-3 font-[family-name:var(--font-playfair)] text-[1.4rem] leading-snug text-white transition-colors group-hover:text-[#BB8B57]">
+          <Link href={`/blogs/${post.slug.current}`}>{post.title}</Link>
         </h3>
-
-        {/* Excerpt */}
-        {post.excerpt && (
-          <p className="font-sans text-[14px] leading-[1.7] text-white/55 mb-5 line-clamp-2">
-            {post.excerpt}
-          </p>
-        )}
-
-        {/* Footer: author + date */}
-        <div className="flex items-center justify-between pt-4 border-t border-white/10">
-          <div className="flex items-center gap-2">
-            {post.author && (
-              <span className="font-sans text-[12px] font-medium text-white/60">
-                {post.author}
-              </span>
-            )}
-          </div>
-          <span className="font-sans text-[11px] text-white/35">
-            {formatDate(post.publishedAt)}
+        {post.excerpt && <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[#9A9A9A]">{post.excerpt}</p>}
+        <div className="mt-auto flex items-center justify-between pt-6">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70 group-hover:text-[#BB8B57]">Read article</span>
+          <span className="grid size-9 place-items-center rounded-full border border-white/15 text-white transition-all duration-300 group-hover:rotate-45 group-hover:border-[#BB8B57] group-hover:bg-[#BB8B57] group-hover:text-black">
+            <ArrowUpRight size={15} />
           </span>
         </div>
-
-        {/* Read more link */}
-        <Link
-          href={`/blogs/${post.slug.current}`}
-          className="mt-4 inline-flex items-center gap-2 font-sans text-[11px] font-500 tracking-[0.12em] uppercase text-white/80 no-underline group/link"
-        >
-          <span>Read Article</span>
-          <span className="inline-block transition-transform duration-300 group-hover/link:translate-x-1">
-            →
-          </span>
-        </Link>
       </div>
     </article>
   );
 }
-
-

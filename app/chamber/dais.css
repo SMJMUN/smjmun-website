@@ -1,0 +1,423 @@
+/* SMJ Chamber — SMJMUN theme (black #0A0A0A / navy-black #18171C, maroon #83090E, gold #BB8B57, tan #F7F1E9).
+   Component classes live in @layer components so Tailwind utilities can override them. */
+
+/* The marketing site's base layer makes every <p> white and every heading Playfair (for its black pages).
+   Inside Dais, text inherits the Dais colours and font; .font-display opts back into Playfair. */
+@layer base {
+  .dais p,
+  .dais h1,
+  .dais h2,
+  .dais h3,
+  .dais h4,
+  .dais h5,
+  .dais h6 {
+    color: inherit;
+    font-family: inherit;
+    line-height: 1.4;
+  }
+}
+.dais {
+  --d-ink: #18171c;
+  --d-ink-2: #2b2930;
+  --d-bg: #f7f1e9;
+  --d-bg-2: #efe5d7;
+  --d-paper: #fffdf9;
+  --d-line: #e5d8c6;
+  --d-line-2: #d8c7b0;
+  --d-muted: #7d7065;
+  --d-maroon: #83090e;
+  --d-maroon-2: #9e1218;
+  --d-maroon-dark: #5a0609;
+  --d-maroon-soft: #f6e3e1;
+  --d-gold: #bb8b57;
+  --d-gold-2: #a57541;
+  --d-gold-soft: #f3e6d3;
+  --d-side: #160809;
+  --d-side-2: #241012;
+  --d-side-3: #331719;
+  --d-side-line: rgba(255, 255, 255, 0.08);
+  --d-side-text: #f4ebe0;
+  --d-side-muted: #b49f8f;
+  color: var(--d-ink);
+  background: var(--d-bg);
+  font-family: var(--font-inter), var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.dais *:focus-visible {
+  outline: 2px solid var(--d-gold);
+  outline-offset: 2px;
+}
+.dais .font-display {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+.dais .tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+@layer components {
+/* Grouped containers: every cluster of controls lives inside one of these. */
+.d-deck {
+  background: var(--d-paper);
+  border: 1px solid var(--d-line);
+  border-radius: 1.4rem;
+  padding: 0.75rem;
+  box-shadow: 0 22px 44px -30px rgba(22, 8, 9, 0.45);
+}
+.d-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.22rem;
+  border-radius: 0.9rem;
+  background: var(--d-bg-2);
+  border: 1px solid var(--d-line);
+}
+.d-tray-paper {
+  background: var(--d-paper);
+}
+.d-tool {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 3.1rem;
+  height: 2.75rem;
+  padding: 0 0.55rem;
+  border-radius: 0.7rem;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--d-ink);
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+.d-tool:hover:not(:disabled) {
+  background: var(--d-paper);
+}
+.d-tool:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.d-tool[data-on="true"] {
+  background: var(--d-ink);
+  color: #fff;
+}
+.d-tool-sm {
+  height: 2rem;
+  min-width: 2rem;
+  flex-direction: row;
+  gap: 0.35rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.d-onair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  background: var(--d-maroon);
+  color: #fff;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.d-onair::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ff6b6b;
+  animation: d-pulse 1.2s ease-in-out infinite;
+}
+@keyframes d-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+
+/* Buttons */
+.d-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 0.8rem;
+  padding: 0.6rem 1rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.08s, opacity 0.15s;
+  user-select: none;
+  white-space: nowrap;
+}
+.d-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.d-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.d-btn-maroon {
+  background: var(--d-maroon);
+  color: #fff;
+  box-shadow: 0 6px 18px -8px rgba(131, 9, 14, 0.7);
+}
+.d-btn-maroon:hover:not(:disabled) {
+  background: var(--d-maroon-2);
+}
+.d-btn-ink {
+  background: var(--d-ink);
+  color: #fff;
+}
+.d-btn-ink:hover:not(:disabled) {
+  background: var(--d-ink-2);
+}
+.d-btn-gold {
+  background: var(--d-gold);
+  color: #fff;
+}
+.d-btn-gold:hover:not(:disabled) {
+  background: var(--d-gold-2);
+}
+.d-btn-ghost {
+  background: var(--d-paper);
+  color: var(--d-ink);
+  border: 1px solid var(--d-line);
+}
+.d-btn-ghost:hover:not(:disabled) {
+  border-color: var(--d-gold);
+}
+.d-btn-sm {
+  padding: 0.38rem 0.7rem;
+  font-size: 0.68rem;
+  border-radius: 0.6rem;
+}
+.d-btn-lg {
+  padding: 0.85rem 1.3rem;
+  font-size: 0.85rem;
+  border-radius: 0.95rem;
+}
+
+.d-input {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--d-line);
+  background: var(--d-paper);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.875rem;
+  color: var(--d-ink);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.d-input::placeholder {
+  color: #a89a8d;
+}
+.d-input:focus {
+  outline: none;
+  border-color: var(--d-gold);
+  box-shadow: 0 0 0 3px rgba(187, 139, 87, 0.22);
+}
+.d-label {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--d-muted);
+  margin-bottom: 0.35rem;
+}
+.d-card {
+  background: var(--d-paper);
+  border: 1px solid var(--d-line);
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 0 rgba(24, 23, 28, 0.03), 0 18px 40px -28px rgba(24, 23, 28, 0.35);
+}
+.d-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.28rem 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border: 1px solid var(--d-line);
+  background: var(--d-paper);
+  color: var(--d-ink);
+  white-space: nowrap;
+}
+.d-chip-on {
+  background: var(--d-ink);
+  color: #fff;
+  border-color: var(--d-ink);
+}
+
+/* Stage backdrop: blind-embossed SMJMUN seal, centred.
+   smjmun-emboss.png is a relief map (mid-grey = flat) generated from
+   /images/SMJMUNLOGOFILE.png; overlay blending turns it into raised paper. */
+.d-stage {
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(187, 139, 87, 0.1), transparent 60%),
+    var(--d-bg);
+}
+.d-laurel {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.9;
+  mix-blend-mode: overlay;
+  background: url("/chamber/smjmun-emboss.png") center / auto min(78%, 560px) no-repeat;
+}
+
+/* Sidebar */
+.d-side {
+  background: linear-gradient(180deg, var(--d-side) 0%, #1d0a0c 55%, var(--d-side) 100%);
+  color: var(--d-side-text);
+}
+.d-side-row {
+  border-radius: 0.7rem;
+  transition: background 0.12s;
+}
+.d-side-row:hover {
+  background: var(--d-side-2);
+}
+.d-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.d-scroll::-webkit-scrollbar-thumb {
+  background: rgba(125, 112, 101, 0.35);
+  border-radius: 8px;
+}
+.d-side .d-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Attendance segmented control */
+.d-att {
+  display: inline-flex;
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--d-side-line);
+}
+.d-att button {
+  min-width: 1.9rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: var(--d-side-muted);
+  transition: background 0.12s, color 0.12s;
+}
+.d-att button[data-on="A"] {
+  background: var(--d-maroon);
+  color: #fff;
+}
+.d-att button[data-on="P"] {
+  background: #f4ebe0;
+  color: var(--d-ink);
+}
+.d-att button[data-on="PV"] {
+  background: var(--d-gold);
+  color: #fff;
+}
+
+.d-pop {
+  animation: d-pop 0.16s ease-out;
+}
+@keyframes d-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+.d-fade {
+  animation: d-fade 0.2s ease-out;
+}
+@keyframes d-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes d-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(187, 139, 87, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgba(187, 139, 87, 0);
+  }
+}
+.d-live-ring {
+  animation: d-pulse-ring 1.6s infinite;
+}
+/* Session-code fullscreen */
+.d-code-char {
+  display: inline-block;
+  animation: d-code-in 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
+  background: linear-gradient(180deg, #fff 30%, #f3d9b4 75%, var(--d-gold) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 28px rgba(187, 139, 87, 0.45)) drop-shadow(0 6px 0 rgba(0, 0, 0, 0.35));
+}
+@keyframes d-code-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.85);
+  }
+}
+.d-code-rise {
+  animation: d-code-rise 0.5s ease-out both;
+}
+@keyframes d-code-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.d-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  pointer-events: none;
+  animation: d-orb 12s ease-in-out infinite alternate;
+}
+@keyframes d-orb {
+  to {
+    transform: translate(60px, -40px) scale(1.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-pop,
+  .d-fade,
+  .d-live-ring,
+  .d-code-char,
+  .d-code-rise,
+  .d-orb {
+    animation: none;
+  }
+}
+
+}
+
+/* Page loader: delegates' placards rising in a wave, like a roll call. */
+.d-placards { display: flex; align-items: flex-end; gap: 10px; height: 92px; }
+.d-placard { display: flex; width: 26px; flex-direction: column; align-items: center; animation: d-placard-raise 1.5s ease-in-out infinite; }
+.d-placard b { display: block; width: 26px; height: 18px; border-radius: 3px; background: var(--d-gold); }
+.d-placard i { display: block; width: 3px; height: 34px; background: var(--d-muted); }
+.d-placard:nth-child(1) b, .d-placard:nth-child(5) b { background: #1d3461; }
+.d-placard:nth-child(3) b { background: var(--d-maroon); }
+.d-placard:nth-child(2) { animation-delay: .15s; }
+.d-placard:nth-child(3) { animation-delay: .3s; }
+.d-placard:nth-child(4) { animation-delay: .45s; }
+.d-placard:nth-child(5) { animation-delay: .6s; }
+.d-placards-label { font-size: 10px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--d-muted); }
+@keyframes d-placard-raise { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-30px); } }
+@media (prefers-reduced-motion: reduce) { .d-placard { animation-duration: 3s; } }

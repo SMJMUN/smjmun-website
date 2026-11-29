@@ -1,6 +1,4 @@
-"use client";
-
-import { motion, type Variants } from "framer-motion";
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 type Direction = "up" | "down" | "left" | "right" | "none";
@@ -9,58 +7,29 @@ interface FadeInProps {
   children: React.ReactNode;
   className?: string;
   direction?: Direction;
+  /** seconds */
   delay?: number;
+  /** seconds */
   duration?: number;
   /** Distance in pixels for the slide */
   distance?: number;
 }
 
-const getVariants = (
-  direction: Direction,
-  distance: number
-): Variants => {
-  const offset = {
-    up: { y: distance },
-    down: { y: -distance },
-    left: { x: distance },
-    right: { x: -distance },
-    none: {},
-  };
-
-  return {
-    hidden: {
-      opacity: 0,
-      ...offset[direction],
-    },
-    visible: {
-      opacity: 1,
-      x: 0,
-      y: 0,
-    },
-  };
-};
-
-export function FadeIn({
-  children,
-  className,
-  direction = "up",
-  delay = 0,
-  duration = 0.7,
-  distance = 30,
-}: FadeInProps) {
+/* On-mount entrance, CSS only (was framer-motion). */
+export function FadeIn({ children, className, direction = "up", delay = 0, duration = 0.7, distance = 30 }: FadeInProps) {
+  const from = {
+    up: `translate3d(0, ${distance}px, 0)`,
+    down: `translate3d(0, -${distance}px, 0)`,
+    left: `translate3d(${distance}px, 0, 0)`,
+    right: `translate3d(-${distance}px, 0, 0)`,
+    none: "none",
+  }[direction];
   return (
-    <motion.div
-      variants={getVariants(direction, distance)}
-      initial="hidden"
-      animate="visible"
-      transition={{
-        duration,
-        delay,
-        ease: [0.25, 0.1, 0.25, 1],
-      }}
-      className={cn(className)}
+    <div
+      className={cn("fade-in", className)}
+      style={{ "--fi-from": from, animationDuration: `${duration}s`, animationDelay: `${delay}s` } as CSSProperties}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }

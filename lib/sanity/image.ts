@@ -11,5 +11,8 @@ const builder = createImageUrlBuilder(client);
  *   urlFor(post.coverImage).width(800).url()
  */
 export function urlFor(source: SanityImageSource) {
-  return builder.image(source);
+  // auto=format: the Sanity CDN serves AVIF/WebP to browsers that accept them
+  // (most images here are rendered `unoptimized`, so this is their only
+  // format negotiation). fit=max never upscales past the original.
+  return builder.image(source).auto("format").fit("max");
 }

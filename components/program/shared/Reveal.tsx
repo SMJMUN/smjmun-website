@@ -1,7 +1,4 @@
-"use client";
-
-import { useRef } from "react";
-import { motion, useInView, type Variants } from "framer-motion";
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 type Direction = "up" | "down" | "left" | "right" | "none";
@@ -10,40 +7,18 @@ interface RevealProps {
   children: React.ReactNode;
   className?: string;
   direction?: Direction;
+  /** seconds */
   delay?: number;
+  /** seconds */
   duration?: number;
   distance?: number;
-  /** Trigger once or every time it enters viewport */
+  /** kept for API compatibility; reveals always run once */
   once?: boolean;
-  /** IntersectionObserver margin */
   margin?: string;
 }
 
-const getVariants = (
-  direction: Direction,
-  distance: number
-): Variants => {
-  const offset = {
-    up: { y: distance },
-    down: { y: -distance },
-    left: { x: distance },
-    right: { x: -distance },
-    none: {},
-  };
-
-  return {
-    hidden: {
-      opacity: 0,
-      ...offset[direction],
-    },
-    visible: {
-      opacity: 1,
-      x: 0,
-      y: 0,
-    },
-  };
-};
-
+/* CSS-driven reveal (see app/styles/site.css + RevealObserver).
+   Same props as the old framer-motion version, zero JS per instance. */
 export function Reveal({
   children,
   className,
@@ -51,27 +26,25 @@ export function Reveal({
   delay = 0,
   duration = 0.7,
   distance = 40,
-  once = true,
-  margin = "-80px",
 }: RevealProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  // @ts-ignore
-  const isInView = useInView(ref, { once, margin });
+  const offset: Record<Direction, [string, string]> = {
+    up: ["0px", `${distance}px`],
+    down: ["0px", `-${distance}px`],
+    left: [`${distance}px`, "0px"],
+    right: [`-${distance}px`, "0px"],
+    none: ["0px", "0px"],
+  };
+  const [rx, ry] = offset[direction];
+  const style = {
+    "--rx": rx,
+    "--ry": ry,
+    "--rdur": `${Math.round(duration * 1000)}ms`,
+    "--rdelay": `${Math.round(delay * 1000)}ms`,
+  } as CSSProperties;
 
   return (
-    <motion.div
-      ref={ref}
-      variants={getVariants(direction, distance)}
-      initial="hidden"
-      animate={isInView ? "visible" : "hidden"}
-      transition={{
-        duration,
-        delay,
-        ease: [0.25, 0.1, 0.25, 1],
-      }}
-      className={cn(className)}
-    >
+    <div data-reveal="" className={cn(className)} style={style}>
       {children}
-    </motion.div>
+    </div>
   );
 }

@@ -7,6 +7,7 @@ import { montserrat, sora } from "./fonts";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { Header } from "@/components/navigation/Header";
 import { GlobalChat } from "./components/chat/GlobalChat";
+import { RevealObserver } from "@/components/site/RevealObserver";
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -125,13 +126,19 @@ export default function RootLayout({
     <html
       lang="en"
       className={cn(playfair.variable, inter.variable, "font-sans", geist.variable, montserrat.variable, sora.variable)}
+      suppressHydrationWarning
     >
+      <head>
+        {/* Marks the page JS-capable before paint so [data-reveal] content is only hidden when it can be revealed. */}
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+      </head>
       <body className="antialiased min-h-screen flex flex-col">
         <div className="flex-1">
           <LayoutWrapper header={<Header />} globalChat={<GlobalChat />}>
             {children}
           </LayoutWrapper>
         </div>
+        <RevealObserver />
         <ServiceWorkerRegister />
       </body>
     </html>

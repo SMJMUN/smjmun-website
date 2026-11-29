@@ -7,10 +7,7 @@ import type { Conference } from "@/lib/sanity/conference/types";
 import ConferenceVideoHero from "./components/ConferenceVideoHero";
 import FeaturedConference from "./components/FeaturedConference";
 import ConferenceTabs from "./components/ConferenceTabs";
-import WhyAttend from "./components/WhyAttend";
-import ConferenceStats from "./components/ConferenceStats";
-import DelegateJourney from "./components/DelegateJourney";
-import ConferenceCTA from "./components/ConferenceCTA";
+import ConferenceSections from "./components/ConferenceSections";
 
 export const metadata: Metadata = {
   title: "Conferences | SMJMUN",
@@ -63,10 +60,7 @@ export default async function ConferencesPage() {
         <ConferenceVideoHero conference={featured} />
         <FeaturedConference conference={featured} />
         <ConferenceTabs conferences={conferences} />
-        <WhyAttend />
-        <ConferenceStats />
-        <DelegateJourney />
-        <ConferenceCTA />
+        <ConferenceSections />
       </main>
       <Footer />
     </>

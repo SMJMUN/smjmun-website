@@ -1,178 +1,81 @@
-import React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { ArrowUpRight, Calendar, MapPin, Users } from "lucide-react";
 import { urlFor } from "@/lib/sanity/image";
 import type { Conference } from "@/lib/sanity/conference/types";
-import { MapPin, Calendar, Users } from "lucide-react";
 
-const STATUS_LABEL: Record<string, { text: string; color: string }> = {
-  upcoming: { text: "Upcoming", color: 'var(--ds-gold)' },
-  live: { text: "Live Now", color: 'rgba(74,222,128,0.9)' },
-  completed: { text: "Completed", color: 'var(--ds-text-muted)' },
+const STATUS: Record<string, { text: string; dot: string }> = {
+  upcoming: { text: "Upcoming", dot: "bg-[#BB8B57]" },
+  live: { text: "Live now", dot: "bg-emerald-400 animate-pulse" },
+  completed: { text: "Completed", dot: "bg-white/30" },
 };
 
+/* Ticket-style conference card: photo, date block, meta row, arrow. */
 export default function ConferenceCard({ conference }: { conference: Conference }) {
-  const coverUrl = conference.heroImage
-    ? urlFor(conference.heroImage).width(800).height(500).quality(85).url()
-    : null;
+  const cover = conference.heroImage ? urlFor(conference.heroImage).width(900).height(600).fit("crop").quality(75).url() : null;
 
-  let statusKey = conference.status;
-  if (conference.date && new Date().getTime() > new Date(conference.date).getTime()) {
-    statusKey = 'completed';
-  }
-  const status = STATUS_LABEL[statusKey] || STATUS_LABEL.upcoming;
-  const formattedDate = conference.date
-    ? new Date(conference.date).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "TBA";
+  let statusKey: string = conference.status;
+  // Server component: "now" is the request time, which is what we want.
+  // eslint-disable-next-line react-hooks/purity
+  if (conference.date && Date.now() > new Date(conference.date).getTime()) statusKey = "completed";
+  const status = STATUS[statusKey] ?? STATUS.upcoming;
+
+  const date = conference.date ? new Date(conference.date) : null;
+  const day = date ? date.toLocaleDateString("en-IN", { day: "2-digit" }) : "--";
+  const month = date ? date.toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "TBA";
+  const href = `/conferences/${conference.slug.current}`;
 
   return (
-    <article
-      className="card-ds group flex flex-col h-full"
-      style={{ borderRadius: 'var(--ds-radius-md)' }}
-    >
-      {/* Image */}
-      <Link
-        href={`/conferences/${conference.slug.current}`}
-        className="block relative overflow-hidden"
-        style={{
-          aspectRatio: "16 / 10",
-          borderRadius: 'var(--ds-radius-md) var(--ds-radius-md) 0 0',
-        }}
-        tabIndex={-1}
-        aria-hidden="true"
-      >
-        {coverUrl ? (
-          <Image
-            src={coverUrl}
-            alt={conference.title}
-            fill
-            unoptimized
-            sizes="(max-width: 768px) 100vw, 400px"
-            className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-          />
+    <article className="group panel panel-hover flex h-full flex-col overflow-hidden">
+      <Link href={href} className="relative block aspect-[3/2] overflow-hidden" tabIndex={-1} aria-hidden>
+        {cover ? (
+          <Image src={cover} alt="" fill unoptimized sizes="(max-width:768px) 100vw, 33vw" className="object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.05]" />
         ) : (
-          <div
-            className="w-full h-full flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, var(--ds-surface), rgba(187,139,87,0.06))' }}
-          >
-            <span className="font-serif italic" style={{ fontSize: 48, color: 'rgba(187,139,87,0.15)' }}>SMJ</span>
-          </div>
+          <div className="h-full w-full bg-[linear-gradient(135deg,#171717,rgba(187,139,87,.08))]" />
         )}
-
-        {/* Bottom image gold rule on hover */}
-        <div
-          className="absolute bottom-0 left-0 right-0 h-[2px] transition-all duration-500"
-          style={{
-            background: 'var(--ds-gold)',
-            opacity: 0,
-          }}
-        />
-
-        {/* Registration Open badge */}
-        {conference.registrationOpen && (!conference.registrationCloseDate || new Date().getTime() <= new Date(conference.registrationCloseDate).getTime()) && (
-          <div
-            className="absolute top-4 right-4 flex items-center gap-2 px-3 py-1.5"
-            style={{
-              backgroundColor: 'rgba(10,10,10,0.85)',
-              border: '1px solid rgba(74,222,128,0.4)',
-              borderRadius: 'var(--ds-radius-sm)',
-              backdropFilter: 'blur(8px)',
-            }}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-            <span
-              className="font-sans text-[9px] font-bold tracking-[0.15em] uppercase"
-              style={{ color: 'rgba(74,222,128,0.9)' }}
-            >
-              Open
-            </span>
-          </div>
-        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#111] via-transparent to-black/30" />
+        <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white">
+          <span className={`size-1.5 rounded-full ${status.dot}`} />
+          {status.text}
+        </span>
+        <div className="absolute bottom-0 right-4 translate-y-1/2 rounded-2xl border border-[#BB8B57]/40 bg-[#111] px-4 py-2 text-center">
+          <p className="font-[family-name:var(--font-sora)] text-2xl font-semibold leading-none text-[#BB8B57]">{day}</p>
+          <p className="mt-1 text-[10px] uppercase tracking-[0.14em] text-white/60">{month}</p>
+        </div>
       </Link>
 
-      {/* Content */}
-      <div className="flex flex-col flex-1 p-6 lg:p-7">
-
-        {/* Status */}
-        <div className="flex items-center gap-3 mb-4">
-          <span
-            className="font-sans text-[10px] font-semibold tracking-[0.18em] uppercase"
-            style={{ color: status.color }}
-          >
-            {status.text}
-          </span>
-        </div>
-
-        {/* Title */}
-        <h3
-          className="font-serif font-bold mb-4 transition-colors duration-300 group-hover:text-[#BB8B57]"
-          style={{
-            fontSize: 'clamp(17px, 1.6vw, 21px)',
-            lineHeight: 1.25,
-            letterSpacing: '-0.01em',
-            color: '#ffffff',
-          }}
-        >
-          <Link
-            href={`/conferences/${conference.slug.current}`}
-            className="no-underline"
-            style={{ color: 'inherit' }}
-          >
+      <div className="flex flex-1 flex-col p-6 pt-8">
+        <h3 className="font-[family-name:var(--font-playfair)] text-2xl leading-tight text-white">
+          <Link href={href} className="after:absolute after:inset-0 focus:outline-none">
             {conference.title}
           </Link>
         </h3>
-
-        {/* Meta */}
-        <div className="flex flex-col gap-2 mb-6">
-          <div className="flex items-center gap-2" style={{ color: 'var(--ds-text-muted)' }}>
-            <MapPin size={13} style={{ color: 'var(--ds-gold)', opacity: 0.8, flexShrink: 0 }} />
-            <span
-              className="font-sans text-[12px] tracking-[0.02em]"
-              style={{ fontFamily: 'var(--font-body), system-ui, sans-serif' }}
-            >
-              {conference.venue || "TBA"}
-            </span>
-          </div>
-          <div className="flex items-center gap-2" style={{ color: 'var(--ds-text-muted)' }}>
-            <Calendar size={13} style={{ color: 'var(--ds-gold)', opacity: 0.8, flexShrink: 0 }} />
-            <span
-              className="font-sans text-[12px] tracking-[0.02em]"
-              style={{ fontFamily: 'var(--font-body), system-ui, sans-serif' }}
-            >
-              {formattedDate}
-            </span>
-          </div>
-          {conference.capacity && (
-            <div className="flex items-center gap-2" style={{ color: 'var(--ds-text-muted)' }}>
-              <Users size={13} style={{ color: 'var(--ds-gold)', opacity: 0.8, flexShrink: 0 }} />
-              <span
-                className="font-sans text-[12px] tracking-[0.02em]"
-                style={{ fontFamily: 'var(--font-body), system-ui, sans-serif' }}
-              >
-                {conference.capacity}+ Delegates
-              </span>
-            </div>
+        <ul className="mt-5 space-y-2 text-sm text-[#9A9A9A]">
+          {conference.venue && (
+            <li className="flex items-center gap-2.5">
+              <MapPin size={14} className="text-[#BB8B57]" />
+              <span className="line-clamp-1">{conference.venue}</span>
+            </li>
           )}
+          <li className="flex items-center gap-2.5">
+            <Calendar size={14} className="text-[#BB8B57]" />
+            {date ? date.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "Date to be announced"}
+          </li>
+          {conference.committees?.length ? (
+            <li className="flex items-center gap-2.5">
+              <Users size={14} className="text-[#BB8B57]" />
+              {conference.committees.length} committees
+            </li>
+          ) : null}
+        </ul>
+        <div className="mt-auto flex items-center justify-between border-t border-white/[0.08] pt-5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70 transition-colors group-hover:text-[#BB8B57]">
+            {statusKey === "completed" ? "View recap" : conference.registrationOpen ? "Register" : "Details"}
+          </span>
+          <span className="grid size-9 place-items-center rounded-full border border-white/15 text-white transition-all duration-300 group-hover:rotate-45 group-hover:border-[#BB8B57] group-hover:bg-[#BB8B57] group-hover:text-black">
+            <ArrowUpRight size={16} />
+          </span>
         </div>
-
-        {/* Footer link */}
-        <div
-          className="mt-auto pt-5"
-          style={{ borderTop: '1px solid var(--ds-border)' }}
-        >
-          <Link
-            href={`/conferences/${conference.slug.current}`}
-            className="btn-ds-text no-underline"
-          >
-            <span>View Details</span>
-            <span className="btn-ds-arrow">→</span>
-          </Link>
-        </div>
-
       </div>
     </article>
   );

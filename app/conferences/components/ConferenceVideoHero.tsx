@@ -14,12 +14,15 @@ export default function ConferenceVideoHero({ conference }: { conference?: Confe
   return (
     <section className="relative h-screen min-h-[700px] overflow-hidden" style={{ backgroundColor: 'var(--ds-bg-primary)' }}>
       {/* Background Video */}
+      {/* Mobile: still image (the 14 MB video is desktop-only). */}
+      <Image src={finalBgUrl} alt="" fill priority unoptimized={finalBgUrl.startsWith("http")} sizes="100vw" className="object-cover md:hidden" />
       <video
         autoPlay
         muted
         loop
         playsInline
-        className="absolute inset-0 h-full w-full object-cover scale-[1.02]"
+        preload="metadata"
+        className="absolute inset-0 hidden h-full w-full scale-[1.02] object-cover md:block"
         poster={finalBgUrl}
       >
         <source src="/conf-hero-vid.mp4" type="video/mp4" />

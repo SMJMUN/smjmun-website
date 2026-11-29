@@ -17,13 +17,15 @@ export default function LayoutWrapper({
   const pathname = usePathname();
 
   const isStudio = pathname.startsWith("/studio");
+  // SMJ Live Command is an operational app with its own shell.
+  const isLiveCommand = pathname === "/session" || pathname.startsWith("/session/");
   // SMJMUN Courses has its own shell too (the player must not sit under the
   // fluid cursor / smooth-scroll layers).
   const isCourses = pathname === "/courses" || pathname.startsWith("/courses/");
 
   return (
     <>
-      {!isStudio && !isCourses && (
+      {!isStudio && !isLiveCommand && !isCourses && (
         <>
           <SmoothScroll />
           <ScrollToTop />

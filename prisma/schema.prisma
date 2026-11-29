@@ -1089,6 +1089,88 @@ model CourseFeedback {
   @@index([learnerId, createdAt])
 }
 
+// ─── SMJ Dais (live committee chairing console) ───────────────────
+// One row per committee room. The whole live state (roll call, speakers,
+// motions, documents, votes, notes, settings) is one JSON document updated
+// with optimistic concurrency on `version` — see lib/dais/engine.ts.
+
+model DaisRoom {
+  id            String   @id @default(cuid())
+  code          String   @unique // 6-char session code delegates type in
+  chairPassword String // short shared chair code shown to chairs in Settings
+  ownerEmail    String // organizer (SMJ Live Command account) who created it
+  conferenceId  String? // optional LcConference link
+  lcCommitteeId String? // optional LcCommittee the delegations were imported from
+  title         String   @default("")
+  phase         String   @default("setup")
+  state         Json
+  version       Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  members  DaisMember[]
+  messages DaisMessage[]
+  files    DaisFile[]
+  audio    DaisAudio[]
+
+  @@index([ownerEmail])
+}
+
+model DaisMember {
+  id         String   @id @default(cuid())
+  roomId     String
+  room       DaisRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  kind       String // chair | delegate | advisor
+  name       String
+  seatId     String?
+  chairId    String?
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([roomId])
+}
+
+model DaisMessage {
+  id        Int      @id @default(autoincrement())
+  roomId    String
+  room      DaisRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  thread    String // "all" | "dm:<keyA>|<keyB>" | "g:<groupId>"
+  fromKey   String // "c:<chairId>" | "s:<seatId>"
+  fromName  String
+  body      String   @default("")
+  gif       String?
+  fileId    String?
+  fileName  String?
+  createdAt DateTime @default(now())
+
+  @@index([roomId, id])
+}
+
+/// Short audio segments from a committee room's mic (organizer listen-in).
+/// Kept for about a minute; older rows are deleted as new ones arrive.
+model DaisAudio {
+  id        Int      @id @default(autoincrement())
+  roomId    String
+  room      DaisRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  mime      String
+  bytes     Bytes
+  createdAt DateTime @default(now())
+
+  @@index([roomId, id])
+}
+
+model DaisFile {
+  id        String   @id @default(cuid())
+  roomId    String
+  room      DaisRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  name      String
+  mime      String
+  size      Int
+  bytes     Bytes
+  createdAt DateTime @default(now())
+
+  @@index([roomId])
+}
 
 // ─── Blog comments ─────────────────────────────────────────────────
 // Public comments on /blogs/[slug]. Posts live in Sanity, so comments key on

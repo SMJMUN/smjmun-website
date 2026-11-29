@@ -39,8 +39,8 @@ export default function GalleryPageClient({
   return (
     <>
       {/* Filters */}
-      <div className="pt-10 pb-6" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="content-wide">
+      <div className="pb-6 pt-10">
+        <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12">
           <nav aria-label="Filter galleries by year" className="w-full">
             <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1">
               {["All", ...years].map((year) => {
@@ -52,12 +52,11 @@ export default function GalleryPageClient({
                     onClick={() => handleYear(year)}
                     aria-pressed={isActive}
                     className={`
-                      flex-shrink-0 font-sans text-[11px] font-medium tracking-[0.16em] uppercase
-                      px-5 py-2.5 border transition-all duration-300 cursor-pointer whitespace-nowrap
+                      flex-shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors duration-300
                       ${
                         isActive
-                          ? "bg-white text-navy border-white"
-                          : "bg-transparent text-white/50 border-white/15 hover:border-white/40 hover:text-white"
+                          ? "border-[#BB8B57] bg-[#BB8B57] text-black"
+                          : "border-white/15 bg-transparent text-white/55 hover:border-[#BB8B57]/60 hover:text-white"
                       }
                     `}
                   >
@@ -71,7 +70,7 @@ export default function GalleryPageClient({
       </div>
 
       {/* Grid */}
-      <div className="content-wide py-16 lg:py-20">
+      <div className="mx-auto w-full max-w-[1280px] px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
         <GalleryGrid galleries={filtered} />
       </div>
     </>

@@ -1,10 +1,8 @@
 import { Metadata } from "next";
-import Image from "next/image";
 import Footer from "@/app/components/Footer";
 import { GalleryService } from "@/lib/sanity/gallery/service";
 
-import GalleryHero from "./components/GalleryHero";
-import GalleryStats from "./components/GalleryStats";
+import GalleryWallHero from "./components/GalleryWallHero";
 import FeaturedGallery from "./components/FeaturedGallery";
 import GalleryPageClient from "./components/GalleryPageClient";
 import GalleryCTA from "./components/GalleryCTA";
@@ -59,61 +57,36 @@ export default async function GalleryPage() {
   return (
     <>
       <JsonLd data={jsonLd} />
-      <main>
-        {/* 1. Hero */}
-        <GalleryHero featuredGallery={featuredGallery} />
+      <main className="bg-[#0A0A0A]">
+        <GalleryWallHero total={galleries.length} />
 
-        {/* 2. Stats */}
-        <GalleryStats />
-
-        {/* 3. Featured Collection */}
         <FeaturedGallery gallery={featuredGallery} />
 
-        {/* 4. Moments From The Archive (if featured gallery has photos) */}
         {featuredGallery?.images && featuredGallery.images.length > 0 && (
-          <section className="bg-[#18171C] pt-16 pb-12 px-4 lg:px-8 border-b border-white/5">
-            <div className="content-editorial text-center mb-10">
-              <div className="flex items-center justify-center gap-4 mb-5">
-                <div className="w-12 h-[1px] bg-gold/40" />
-                <p className="text-[10px] font-semibold tracking-[0.25em] text-gold uppercase">Moments From The Archive</p>
-                <div className="w-12 h-[1px] bg-gold/40" />
+          <section className="border-t border-white/[0.06] bg-[#0A0A0A] py-20 md:py-24">
+            <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12">
+              <div className="mb-12 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                <div>
+                  <p className="kicker" data-index="02">Moments from the archive</p>
+                  <h2 className="display mt-5 text-[clamp(2rem,4.4vw,3.4rem)]">{featuredGallery.title}</h2>
+                </div>
+                <p className="text-sm text-[#7A7A7A]">Tap any photo for full screen. Use arrow keys or swipe.</p>
               </div>
-            </div>
-            
-            <div className="max-w-[1400px] mx-auto">
               <GalleryMasonry images={featuredGallery.images} />
             </div>
           </section>
         )}
 
-        {/* 4. Filters + Grid (client) */}
-        <section
-          aria-labelledby="gallery-collections-heading"
-          style={{ backgroundColor: "#18171C" }}
-        >
-          <div
-            className="content-wide"
-            style={{
-              paddingTop: "clamp(72px, 8vw, 100px)",
-              paddingBottom: "0",
-            }}
-          >
-            <div className="content-editorial text-center mb-10">
-              <div className="flex items-center justify-center gap-4 mb-5">
-                <div className="w-12 h-[1px] bg-gold/40" />
-                <p className="text-[10px] font-semibold tracking-[0.25em] text-gold uppercase">Explore The Archive</p>
-                <div className="w-12 h-[1px] bg-gold/40" />
-              </div>
-            </div>
+        <section id="collections" aria-labelledby="gallery-collections-heading" className="scroll-mt-24 border-t border-white/[0.06] bg-[#111111] pt-20 md:pt-28">
+          <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12">
+            <p className="kicker" data-index="03">Collections</p>
+            <h2 id="gallery-collections-heading" className="display mt-5 text-[clamp(2rem,4.4vw,3.4rem)]">
+              Browse by <em>conference.</em>
+            </h2>
           </div>
-
-          <GalleryPageClient
-            galleries={galleries}
-            featuredGallery={featuredGallery}
-          />
+          <GalleryPageClient galleries={galleries} featuredGallery={featuredGallery} />
         </section>
 
-        {/* 5. CTA */}
         <GalleryCTA />
       </main>
       <Footer />

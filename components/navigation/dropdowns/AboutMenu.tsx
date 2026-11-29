@@ -2,23 +2,9 @@
 
 import { motion } from "framer-motion";
 import { ProgramColumn } from "./ProgramColumn";
+import { ABOUT_LINKS } from "../constants/navigation";
 
-export const ABOUT_MENU = {
-  links: [
-    {
-      title: "About SMJMUN",
-      href: "/about"
-    },
-    {
-      title: "About The Founder",
-      href: "/founder"
-    },
-    {
-      title: "About The Logo",
-      href: "/about-logo"
-    }
-  ]
-};
+export const ABOUT_MENU = { links: ABOUT_LINKS };
 
 export function AboutMenu() {
   return (

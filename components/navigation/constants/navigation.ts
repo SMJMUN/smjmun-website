@@ -11,6 +11,8 @@ export const MAIN_NAVIGATION: NavigationItemType[] = [
   { label: 'Conferences', href: '/conferences' },
   { label: 'Programs', href: '/programs' }, // The route itself might not exist, but it's a structural item
   // { label: 'Media', href: '/media' },
+  { label: 'Courses', href: '/courses' },
+  { label: 'Chamber', href: '/chamber' },
   { label: 'Gallery', href: '/gallery' },
   { label: 'Blogs', href: '/blogs' },
   // Contact is rendered as the headphone icon button in the header actions area
@@ -71,3 +73,31 @@ export const PROGRAMS_MENU = {
 };
 
 
+
+// Sub-pages of "About" (shared by the desktop menu overlay and the legacy dropdown)
+export const ABOUT_LINKS = [
+  { title: 'About SMJMUN', href: '/about' },
+  { title: 'About The Founder', href: '/founder' },
+  { title: 'About The Logo', href: '/about-logo' },
+];
+
+// Short blurbs shown in the right-hand pane of the desktop menu overlay
+export const MENU_DESCRIPTIONS: Record<string, string> = {
+  Home: 'Start at the beginning. Our latest conferences, programs and stories, all in one place.',
+  About: 'Who we are, the vision behind SMJMUN, and the story our emblem tells.',
+  Conferences: 'Model United Nations conferences that bring young delegates together to debate, negotiate and lead.',
+  Programs: 'Associations, training and partnerships that build lasting skills in diplomacy and public speaking.',
+  Courses: 'Learn at your own pace with guided video courses from experienced MUN mentors.',
+  Chamber: 'SMJ Chamber, our live committee console: roll call, motions, voting and scoring for chairs, plus the organizer desk.',
+  Gallery: 'Moments from our conferences, committees and the people who make them.',
+  Blogs: 'Insights, guides and reflections from the SMJMUN community.',
+};
+
+// Bottom "Quick Links" strip of the desktop menu overlay
+export const MENU_QUICK_LINKS = [
+  { label: 'Contact Us', href: '/contact' },
+  { label: 'Past Conferences', href: '/conferences#past-conferences' },
+  { label: 'Partner With Us', href: '/partnerships' },
+  { label: 'Courses', href: '/courses' },
+  { label: 'SMJ Chamber', href: '/chamber' },
+];

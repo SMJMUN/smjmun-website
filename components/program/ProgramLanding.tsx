@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { HeroVideo } from "./hero/HeroVideo";
 import { EditorialIntro } from "./intro/EditorialIntro";
 import { EditorialSection } from "./editorial/EditorialSection";
@@ -39,21 +40,13 @@ export function ProgramLanding({ data }: ProgramLandingProps) {
       {/* ─── Editorial sections with fixed parallax background ─── */}
       {data.sections && data.sections.length > 0 && (
         
-        <div
-          className="relative"
-          style={{
-            backgroundImage: `url(${bgImage})`,
-            backgroundAttachment: "fixed",
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-        >
-          <div className="absolute inset-0 bg-black/50" />
-          {/* Dark tint over the fixed image */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-black/70"
-          />
+        // clip-path + a fixed child = "fixed background" on the compositor:
+        // no per-frame repaint (unlike background-attachment: fixed), works on iOS.
+        <div className="relative [clip-path:inset(0)]">
+          <div aria-hidden className="fixed inset-0">
+            <Image src={bgImage} alt="" fill sizes="100vw" quality={60} className="object-cover" />
+            <div className="absolute inset-0 bg-black/80" />
+          </div>
 
           {/* Sections sit on top — their bg is semi-transparent */}
           <div className="relative z-10">

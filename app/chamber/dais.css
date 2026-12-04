@@ -409,15 +409,35 @@
 
 /* Page loader: delegates' placards rising in a wave, like a roll call. */
 .d-placards { display: flex; align-items: flex-end; gap: 10px; height: 92px; }
-.d-placard { display: flex; width: 26px; flex-direction: column; align-items: center; animation: d-placard-raise 1.5s ease-in-out infinite; }
-.d-placard b { display: block; width: 26px; height: 18px; border-radius: 3px; background: var(--d-gold); }
-.d-placard i { display: block; width: 3px; height: 34px; background: var(--d-muted); }
-.d-placard:nth-child(1) b, .d-placard:nth-child(5) b { background: #1d3461; }
-.d-placard:nth-child(3) b { background: var(--d-maroon); }
-.d-placard:nth-child(2) { animation-delay: .15s; }
-.d-placard:nth-child(3) { animation-delay: .3s; }
-.d-placard:nth-child(4) { animation-delay: .45s; }
-.d-placard:nth-child(5) { animation-delay: .6s; }
+/* Placard: card with a gold clip, wooden stick and a floor shadow that shrinks as it rises. */
+.d-placard { --pc: #1d3461; --pt: #f6efe3; --tilt: -5deg; --dl: 0s; display: flex; flex-direction: column; align-items: center; }
+.d-placard:nth-child(even) { --tilt: 5deg; }
+.d-placard:nth-child(3n+2) { --pc: var(--d-gold); --pt: #1d3461; }
+.d-placard:nth-child(3n) { --pc: var(--d-maroon); }
+.d-placard:nth-child(2) { --dl: .15s; }
+.d-placard:nth-child(3) { --dl: .3s; }
+.d-placard:nth-child(4) { --dl: .45s; }
+.d-placard:nth-child(5) { --dl: .6s; }
+.d-placard:nth-child(6) { --dl: .75s; }
+.d-placard-sign { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 100%; animation: d-placard-raise 1.5s ease-in-out var(--dl) infinite; }
+.d-placard b { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: 34px; height: 26px; border-radius: 5px; font-family: Georgia, "Times New Roman", serif; font-size: 14px; font-weight: 700; line-height: 1; color: var(--pt); background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(0,0,0,.1)), var(--pc); box-shadow: 0 3px 5px -2px rgba(40,25,10,.35), inset 0 -2px 0 rgba(0,0,0,.16); }
+.d-placard b::after { content: ""; position: absolute; bottom: -4px; left: 50%; width: 9px; height: 4px; margin-left: -4.5px; border-radius: 0 0 2px 2px; background: #9c7143; }
+.d-placard i { display: block; width: 4px; height: 32px; border-radius: 0 0 2px 2px; background: linear-gradient(90deg, #7a6a5b, #a89582 45%, #6f6052); }
+.d-placard em { display: block; width: 22px; height: 4px; margin-top: 3px; border-radius: 50%; background: rgba(60,40,20,.2); animation: d-placard-shadow 1.5s ease-in-out var(--dl) infinite; }
 .d-placards-label { font-size: 10px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--d-muted); }
-@keyframes d-placard-raise { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-30px); } }
-@media (prefers-reduced-motion: reduce) { .d-placard { animation-duration: 3s; } }
+@keyframes d-placard-raise { 0%, 60%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-30px) rotate(var(--tilt)); } }
+@keyframes d-placard-shadow { 0%, 60%, 100% { transform: scaleX(1); opacity: 1; } 30% { transform: scaleX(.55); opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .d-placard-sign, .d-placard em { animation-duration: 3s; } }
+
+/* Big hand cursor over the speakers' queue: a pointing hand, and a closed fist
+   while pressed / grabbing. The flag squeezes a little when it is grabbed. */
+.d-hand {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 32 32'%3E%3Cpath d='M10.5 5a2.6 2.6 0 0 1 5.2 0v7.6a2.4 2.4 0 0 1 4.6.6a2.3 2.3 0 0 1 4.4 1a2.1 2.1 0 0 1 4 1.3V22c0 4-2.4 7.5-7.5 7.5h-4c-2.6 0-4.4-1.2-5.8-3.2L5.2 20.6a2.3 2.3 0 0 1 3.4-3l1.9 2z' fill='%23fff' stroke='%2318171c' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M15.7 13.2v4.2M20.3 14v4M24.7 15v3.6' stroke='%2318171c' stroke-width='1.1' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") 18 3, pointer;
+}
+.d-hand:active, .d-hand.d-grabbing {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 32 32'%3E%3Cpath d='M6.5 15.8a2.6 2.6 0 0 1 5-.9a2.6 2.6 0 0 1 5-.3a2.6 2.6 0 0 1 5 .3a2.6 2.6 0 0 1 5 .9V22c0 4.2-3 7.5-8 7.5h-2.5c-4.6 0-8.5-3.2-8.5-7.5z' fill='%23fff' stroke='%2318171c' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M11.5 15v3.8M16.5 14.6v3.8M21.5 15v3.8M7.5 20.5c3.2-.7 6.6.2 8.6 2.6' stroke='%2318171c' stroke-width='1.1' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") 22 22, grabbing;
+}
+.d-hand:active .d-hand-flag { animation: d-grab .35s cubic-bezier(.3,1.6,.5,1) forwards; }
+.d-hand.d-grabbing { opacity: .55; }
+@keyframes d-grab { 0% { transform: scale(1.25); } 45% { transform: scale(1.02) rotate(-6deg); } 100% { transform: scale(1.12) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { .d-hand:active .d-hand-flag { animation: none; } }

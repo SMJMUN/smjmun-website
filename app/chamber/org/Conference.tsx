@@ -943,11 +943,17 @@ function CountryPick({ p, committee, taken, busy, onPick }: { p: Participant; co
   const ref = useRef<HTMLButtonElement>(null);
   const options = useMemo(() => {
     if (!committee) return [];
-    const names = committee.portfolios.length ? committee.portfolios : COUNTRIES.map((c) => c.name);
-    return names.map((name) => {
+    // Any country can be given in any committee: the committee's own list
+    // first, then every other country. A country is used once per committee,
+    // but other committees can use it too.
+    const seen = new Set<string>();
+    const names: { name: string; listed: boolean }[] = [];
+    for (const name of committee.portfolios) if (!seen.has(countryKey(name))) { seen.add(countryKey(name)); names.push({ name, listed: true }); }
+    for (const c of COUNTRIES) if (!seen.has(countryKey(c.name))) { seen.add(countryKey(c.name)); names.push({ name: c.name, listed: false }); }
+    return names.map(({ name, listed }) => {
       const holder = taken.get(`${committee.id}::${countryKey(name)}`);
       const mine = !!p.portfolio && countryKey(p.portfolio) === countryKey(name);
-      return { name, iso: findCountry(name)?.iso ?? null, holder: committee.uniquePortfolios && !mine ? holder : undefined, mine };
+      return { name, listed, iso: findCountry(name)?.iso ?? null, holder: committee.uniquePortfolios && !mine ? holder : undefined, mine };
     });
   }, [committee, taken, p.portfolio]);
   const n = q.trim().toLowerCase();
@@ -978,14 +984,17 @@ function CountryPick({ p, committee, taken, busy, onPick }: { p: Participant; co
           data-testid="country-search"
         />
         <ul className="d-scroll max-h-64 overflow-y-auto" role="listbox">
-          {list.length === 0 && <li className="px-2 py-2 text-xs text-[var(--d-muted)]">No match{committee?.portfolios.length ? " in this committee’s country list" : ""}.</li>}
+          {list.length === 0 && <li className="px-2 py-2 text-xs text-[var(--d-muted)]">No match.</li>}
           {(() => {
             let k = -1;
-            return list.slice(0, 250).map((o) => {
+            const split = list.some((o) => o.listed) && list.some((o) => !o.listed);
+            return list.slice(0, 300).map((o, i) => {
               if (!o.holder) k++;
               const active = !o.holder && k === hi;
+              const head = split && (i === 0 || o.listed !== list[i - 1].listed);
               return (
                 <li key={o.name}>
+                  {head && <div className={cn("px-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-[var(--d-muted)]", i > 0 && "mt-1 border-t border-[var(--d-line)] pt-2")}>{o.listed ? "This committee’s list" : "All other countries"}</div>}
                   <button type="button" disabled={!!o.holder} onClick={() => pick(o.name)} className={cn("flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-[var(--d-bg-2)] disabled:cursor-not-allowed disabled:opacity-45", o.mine && "bg-[var(--d-gold-soft)]", active && !o.mine && "bg-[var(--d-bg-2)]")}>
                     <Flag iso={o.iso} name={o.name} size={22} />
                     <span className="min-w-0 flex-1">

@@ -36,9 +36,11 @@ export function SpeakerStage() {
   const off = cur ? 1 : 0;
   const drag = useRef<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const [held, setHeld] = useState<number | null>(null);
   const endDrag = () => {
     drag.current = null;
     setOver(null);
+    setHeld(null);
   };
 
   const room = f.k === "mod" ? modRoom(state, now) : null;
@@ -67,7 +69,7 @@ export function SpeakerStage() {
             <div
               key={id + i}
               draggable={canDrag}
-              onDragStart={canDrag ? (e) => { drag.current = q; e.dataTransfer.effectAllowed = "move"; } : undefined}
+              onDragStart={canDrag ? (e) => { drag.current = q; setHeld(q); e.dataTransfer.effectAllowed = "move"; } : undefined}
               onDragOver={mod ? (e) => {
                 if (drag.current == null) return;
                 e.preventDefault();
@@ -86,25 +88,25 @@ export function SpeakerStage() {
               title={canDrag ? "Drag to change the order" : undefined}
               className={cn(
                 "group flex flex-col items-center rounded-xl text-center transition",
-                i === 0 ? "w-[78px]" : "w-[58px]",
-                canDrag && "cursor-grab active:cursor-grabbing",
+                i === 0 ? "w-[96px]" : "w-[76px]",
+                "d-hand", held === q && "d-grabbing",
                 over === i && drag.current !== q && "bg-[var(--d-gold-soft)] ring-2 ring-[var(--d-gold)]",
               )}
             >
-              <span className="relative">
-                <Flag iso={x.iso} name={x.name} size={i === 0 ? 36 : 30} className={i === 0 ? "ring-2 ring-[var(--d-gold)]" : "opacity-90"} />
+              <span className="d-hand-flag relative transition-transform duration-150 group-hover:scale-125">
+                <Flag iso={x.iso} name={x.name} size={i === 0 ? 52 : 46} className={i === 0 ? "ring-2 ring-[var(--d-gold)]" : "opacity-90"} />
                 {mod && i > 0 && (
-                  <button aria-label={`Remove ${x.name}`} onClick={() => dispatch({ type: "q.remove", seat: id })} className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-[var(--d-ink)] text-white group-hover:flex">
+                  <button aria-label={`Remove ${x.name}`} onClick={() => dispatch({ type: "q.remove", seat: id })} className="absolute -right-1 -top-1 hidden h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-[var(--d-ink)] text-white group-hover:flex">
                     <X size={9} />
                   </button>
                 )}
               </span>
-              <span className="mt-1 line-clamp-2 text-[9px] font-semibold leading-tight">{x.name}</span>
+              <span className="mt-1.5 line-clamp-2 text-[10.5px] font-semibold leading-tight">{x.name}</span>
               {i === 0 && <span className="mt-0.5 whitespace-nowrap rounded-full bg-[var(--d-gold-soft)] px-1.5 py-px text-[7.5px] font-bold uppercase tracking-wide text-[var(--d-gold-2)]">{isRunning ? t("speaking") : t("readyToSpeak")}</span>}
             </div>
           );
         })}
-        {strip.length > MAX_STRIP && <div className="self-center text-[10px] font-semibold text-[var(--d-muted)]">+{strip.length - MAX_STRIP} more in queue</div>}
+        {strip.length > MAX_STRIP && <MoreInQueue ids={strip.slice(MAX_STRIP)} start={MAX_STRIP - off + 1} />}
       </div>
 
       {/* speaker */}
@@ -406,5 +408,50 @@ export function AsideCard() {
         </div>
       )}
     </div>
+  );
+}
+
+/** "+N more in queue": a button that opens the rest of the queue, with flags. */
+function MoreInQueue({ ids, start }: { ids: string[]; start: number }) {
+  const { state, dispatch } = useR();
+  const mod = useIsModerator();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  const seats = useMemo(() => new Map(state.seats.map((x) => [x.id, x])), [state.seats]);
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={cn(
+          "d-hand inline-flex items-center gap-1.5 self-center whitespace-nowrap rounded-full border border-[var(--d-line)] bg-[var(--d-bg)] px-3 py-1.5 text-[11px] font-bold text-[var(--d-ink)] shadow-sm transition hover:border-[var(--d-gold)] hover:bg-[var(--d-gold-soft)]",
+          open && "border-[var(--d-gold)] bg-[var(--d-gold-soft)]",
+        )}
+      >
+        <span className="flex -space-x-1.5">
+          {ids.slice(0, 3).map((id) => <Flag key={id} iso={seats.get(id)?.iso} name={seatName(state, id)} size={16} className="ring-2 ring-[var(--d-bg)]" />)}
+        </span>
+        +{ids.length} more in queue
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} anchor={ref} side="top" align="center" className="!w-[260px] !p-1.5">
+        <div className="px-2 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--d-muted)]">Also in the queue</div>
+        <ul className="d-scroll max-h-72 overflow-y-auto">
+          {ids.map((id, i) => (
+            <li key={id} className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-[var(--d-bg-2)]">
+              <span className="w-5 shrink-0 text-right font-mono text-[10px] font-bold text-[var(--d-muted)]">{start + i}</span>
+              <Flag iso={seats.get(id)?.iso} name={seatName(state, id)} size={26} />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{seatName(state, id)}</span>
+              {mod && (
+                <button type="button" aria-label={`Remove ${seatName(state, id)}`} title="Remove from the queue" onClick={() => dispatch({ type: "q.remove", seat: id })} className="hidden h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[var(--d-muted)] hover:bg-[var(--d-ink)] hover:text-white group-hover:flex">
+                  <X size={11} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Popover>
+    </>
   );
 }

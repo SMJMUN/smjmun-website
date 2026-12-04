@@ -197,11 +197,11 @@ try {
   await shot(page, "6-allot-report");
   ok(/Added\s*19/i.test(rep), "19 added");
   ok(/Put in a committee\s*16/i.test(rep), "16 placed in a committee");
-  ok(/Given a country\s*13/i.test(rep), "13 given a country (USA/UK/Russia names understood)");
-  ok(/7 rows need your review/.test(rep), "7 rows to review");
+  ok(/Given a country\s*14/i.test(rep), "14 given a country (USA/UK/Russia names understood, India off the list allowed)");
+  ok(/6 rows need your review/.test(rep), "6 rows to review");
   ok(/China in UNSC is already taken by Diya Patel/.test(rep), "duplicate China caught");
   ok(/Japan in WHO is already taken by Myra Kapoor/.test(rep), "duplicate japan/Japan caught");
-  ok(/“India” isn't on UNSC's country list/.test(rep), "country not on the committee list caught");
+  ok(!/isn't on UNSC's country list/.test(rep), "a country off the committee list is still given (India)");
   ok(/DISEC is full/.test(rep), "full committee caught");
   ok(/Committee “Lok Sabha” isn't set up/.test(rep), "unknown committee caught");
   await page.getByTestId("sheet-done").click();

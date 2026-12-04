@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Copy, Gavel, MessageSquareText, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Flag, Popover } from "../ui";
@@ -20,31 +21,32 @@ export function CodeFullscreen({ open, onClose }: { open: boolean; onClose: () =
   if (!open) return null;
   const url = joinUrl(code);
   const host = url.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
-  return (
-    <div onClick={onClose} className="d-fade fixed inset-0 z-[110] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_center,#3a1015_0%,#1a0709_55%,#0c0304_100%)] p-6 text-white">
+  const node = (
+    <div onClick={onClose} className="d-fade fixed inset-0 z-[110] flex cursor-pointer items-center justify-center bg-[#0a0405]/70 p-4 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label="Session code">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="d-pop relative flex max-h-[92vh] w-full max-w-2xl cursor-default flex-col items-center overflow-y-auto overflow-x-hidden rounded-[1.75rem] border border-white/10 bg-[radial-gradient(ellipse_at_center,#3a1015_0%,#1a0709_60%,#0c0304_100%)] px-5 pb-6 pt-10 text-white shadow-[0_40px_120px_-20px_rgba(0,0,0,0.8)] sm:px-8 sm:pb-8 sm:pt-12"
+      >
       {/* ambient glow */}
-      <div className="d-orb left-[-10%] top-[-10%] h-[45vw] w-[45vw] bg-[#7a1420]/50" />
-      <div className="d-orb bottom-[-15%] right-[-10%] h-[40vw] w-[40vw] bg-[var(--d-gold)]/25 [animation-delay:-6s]" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle,rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
+      <div className="d-orb left-[-20%] top-[-25%] h-[22rem] w-[22rem] bg-[#7a1420]/50" />
+      <div className="d-orb bottom-[-30%] right-[-20%] h-[20rem] w-[20rem] bg-[var(--d-gold)]/25 [animation-delay:-6s]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle,rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
 
       <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onClose();
-        }}
+        onClick={onClose}
         aria-label="Close"
-        className="absolute right-5 top-5 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white/10 text-white/80 backdrop-blur transition hover:rotate-90 hover:bg-white/20 hover:text-white sm:right-8 sm:top-8"
+        className="absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/10 text-white/80 backdrop-blur transition hover:rotate-90 hover:bg-white/20 hover:text-white"
       >
-        <X size={20} />
+        <X size={16} />
       </button>
 
-      <div className="relative flex flex-col items-center">
-        <div className="d-code-rise flex items-center gap-3 text-xs font-bold uppercase tracking-[0.4em] text-[var(--d-gold)]">
+      <div className="relative flex w-full flex-col items-center">
+        <div className="d-code-rise flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.4em] text-[var(--d-gold)]">
           <span className="h-px w-8 bg-[var(--d-gold)]/60" />
           Session code
           <span className="h-px w-8 bg-[var(--d-gold)]/60" />
         </div>
-        <div className="mt-2 font-mono text-[20vw] font-black leading-none tracking-[0.06em] sm:text-[180px]">
+        <div className="mt-2 font-mono text-[15vw] font-black leading-none tracking-[0.06em] sm:text-[104px]">
           {code.split("").map((ch, i) => (
             <span key={i} className="d-code-char" style={{ animationDelay: `${120 + i * 70}ms` }}>
               {ch}
@@ -53,13 +55,12 @@ export function CodeFullscreen({ open, onClose }: { open: boolean; onClose: () =
         </div>
 
         <div
-          onClick={(e) => e.stopPropagation()}
-          className="d-code-rise mt-10 flex cursor-default flex-col items-center gap-6 rounded-3xl border border-white/10 bg-white/[0.06] p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] backdrop-blur-md sm:flex-row sm:gap-8 sm:p-6"
+          className="d-code-rise mt-7 flex w-full flex-col items-center justify-between gap-5 rounded-3xl border border-white/10 bg-white/[0.06] p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] backdrop-blur-md sm:flex-row sm:gap-6"
           style={{ animationDelay: "600ms" }}
         >
-          <div className="text-center sm:text-left">
+          <div className="min-w-0 text-center sm:text-left">
             <div className="text-xs font-semibold uppercase tracking-widest text-white/50">Join at</div>
-            <div className="mt-1 text-2xl font-bold sm:text-4xl">{host}</div>
+            <div className="mt-1 break-all text-xl font-bold sm:text-2xl">{host}</div>
             <button
               onClick={() => {
                 void navigator.clipboard?.writeText(url);
@@ -70,17 +71,20 @@ export function CodeFullscreen({ open, onClose }: { open: boolean; onClose: () =
               <Copy size={12} /> Copy link
             </button>
           </div>
-          <div className="rounded-2xl ring-4 ring-[var(--d-gold)]/40 shadow-[0_0_50px_rgba(187,139,87,0.35)]">
-            <Qr text={url} size={190} />
+          <div className="shrink-0 rounded-2xl ring-4 ring-[var(--d-gold)]/40 shadow-[0_0_50px_rgba(187,139,87,0.35)]">
+            <Qr text={url} size={160} />
           </div>
         </div>
 
-        <div className="d-code-rise mt-8 text-[11px] text-white/40" style={{ animationDelay: "800ms" }}>
+        <div className="d-code-rise mt-5 text-[11px] text-white/40" style={{ animationDelay: "800ms" }}>
           Press Escape or click outside to close.
         </div>
       </div>
+      </div>
     </div>
   );
+  // Portal into the .dais root so a trigger inside the sticky header can't trap `fixed`.
+  return createPortal(node, document.querySelector(".dais") ?? document.body);
 }
 
 export function ModeratorMenu() {

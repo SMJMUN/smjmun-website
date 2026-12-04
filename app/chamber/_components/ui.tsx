@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { COMMITTEE_LOGOS, flagUrl, initials } from "@/lib/dais/countries";
@@ -75,7 +76,9 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Portal out of the tree: a modal opened from inside the sticky header (backdrop-blur
+  // makes it a containing block for `fixed`) would otherwise be centred on the header.
+  const node = (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6 d-fade" role="dialog" aria-modal="true">
       <button aria-label="Close" className={cn("absolute inset-0 cursor-default", dark ? "bg-[#0a0405]/80" : "bg-[#160809]/55 backdrop-blur-[2px]")} onClick={onClose} />
       <div
@@ -97,6 +100,9 @@ export function Modal({
       </div>
     </div>
   );
+  if (typeof document === "undefined") return node;
+  // Into the .dais root (not <body>) so the --d-* theme variables still apply.
+  return createPortal(node, document.querySelector(".dais") ?? document.body);
 }
 
 // ─── Popover (anchored to a trigger) ──────────────────────────────
@@ -257,7 +263,12 @@ export function PageLoader({ label = "Taking the roll call", full, className }: 
   return (
     <div role="status" aria-live="polite" className={cn("flex flex-col items-center justify-center gap-5", full ? "min-h-[100dvh]" : "py-16", className)}>
       <div className="d-placards" aria-hidden>
-        {[0, 1, 2, 3, 4].map((i) => <div key={i} className="d-placard"><b /><i /></div>)}
+        {"SMJMUN".split("").map((ch, i) => (
+          <div key={i} className="d-placard">
+            <span className="d-placard-sign"><b>{ch}</b><i /></span>
+            <em />
+          </div>
+        ))}
       </div>
       <span className="d-placards-label">{label}</span>
     </div>

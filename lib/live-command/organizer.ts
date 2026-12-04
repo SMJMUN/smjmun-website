@@ -174,15 +174,19 @@ export async function assignPortfolio(input: {
   const committee = p.committee;
   const portfolio = input.portfolio?.trim() || null;
 
-  if (portfolio) {
-    if (committee.portfolios.length) {
-      const match = committee.portfolios.find((x) => x.toLowerCase() === portfolio.toLowerCase());
-      if (!match) throw badRequest(`"${portfolio}" is not in ${committee.name}'s permitted country/portfolio list.`);
-    }
-  }
+  // Any country may be given in any committee (the committee's list is only
+  // the suggested set). Use the list's spelling when it has the country,
+  // else the standard name, so "Russia" and "Russian Federation" are one seat.
   const canonical = portfolio
-    ? committee.portfolios.find((x) => x.toLowerCase() === portfolio.toLowerCase()) ?? portfolio
+    ? committee.portfolios.find((x) => normCountry(x) === normCountry(portfolio)) ?? findCountry(portfolio)?.name ?? portfolio
     : null;
+  if (canonical && committee.uniquePortfolios) {
+    const others = await db.lcParticipant.findMany({
+      where: { committeeId: committee.id, id: { not: p.id }, portfolio: { not: null } },
+    });
+    const holder = others.find((o) => normCountry(o.portfolio!) === normCountry(canonical));
+    if (holder) throw conflict(`${canonical} is already allocated in ${committee.name} to ${fullName(holder)}.`);
+  }
 
   try {
     await db.lcParticipant.update({
@@ -723,14 +727,9 @@ async function allotFromSheet(conferenceId: string, rows: BulkParticipantRow[], 
       continue;
     }
     let country = findCountry(want)?.name ?? want;
-    if (c.portfolios.length) {
-      const match = c.portfolios.find((x) => normCountry(x) === normCountry(want));
-      if (!match) {
-        issue(`“${want}” isn't on ${c.abbreviation || c.name}'s country list. Allotted the committee, country left empty.`);
-        continue;
-      }
-      country = match;
-    }
+    // Any country is allowed; prefer the committee list's spelling.
+    const match = c.portfolios.find((x) => normCountry(x) === normCountry(want));
+    if (match) country = match;
     const key = `${c.id}::${normCountry(country)}`;
     if (c.uniquePortfolios && taken.has(key)) {
       issue(`${country} in ${c.abbreviation || c.name} is already taken by ${taken.get(key)}. Allotted the committee, country left empty.`);

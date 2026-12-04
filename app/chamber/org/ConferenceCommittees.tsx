@@ -443,7 +443,7 @@ function CommitteeForm({ committee, members, post, onClose, onSaved }: { committ
             </div>
           </div>
           {!fixed ? (
-            <p className="rounded-xl bg-[var(--d-paper)] px-3 py-3 text-xs text-[var(--d-muted)]">The organizer can give any country to a delegate here. Pick “Fixed list” to limit it to the countries in this committee, and to fill countries automatically.</p>
+            <p className="rounded-xl bg-[var(--d-paper)] px-3 py-3 text-xs text-[var(--d-muted)]">The organizer can give any country to a delegate here. Pick “Fixed list” to set this committee’s own countries: they show first when choosing, and “Fill” hands them out automatically. Any other country can still be chosen.</p>
           ) : (
             <>
               <div className="relative">

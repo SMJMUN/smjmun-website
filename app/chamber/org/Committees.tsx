@@ -168,7 +168,7 @@ export function Committees({ rooms, reload, onSetup }: { rooms: OrgRoom[]; reloa
               {event || "Other committees"} <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5 text-[10px]">{list.length}</span>
             </div>
             <div className="d-deck overflow-hidden !p-0">
-              <div className="hidden grid-cols-[28px_minmax(0,1.6fr)_110px_90px_120px_110px_auto] items-center gap-3 border-b border-[var(--d-line)] bg-[var(--d-bg-2)]/60 px-4 py-2 text-[9px] font-bold uppercase tracking-wider text-[var(--d-muted)] lg:grid">
+              <div className="hidden grid-cols-[28px_minmax(0,1.6fr)_110px_90px_120px_110px_330px] items-center gap-3 border-b border-[var(--d-line)] bg-[var(--d-bg-2)]/60 px-4 py-2 text-[9px] font-bold uppercase tracking-wider text-[var(--d-muted)] lg:grid">
                 <span />
                 <span>Committee</span>
                 <span>Status</span>
@@ -181,7 +181,7 @@ export function Committees({ rooms, reload, onSetup }: { rooms: OrgRoom[]; reloa
                 {list.map((r) => {
                   const [label, cls] = PHASE[r.phase] ?? [r.phase, ""];
                   return (
-                    <li key={r.id} data-testid={`room-${r.code}`} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 lg:grid-cols-[28px_minmax(0,1.6fr)_110px_90px_120px_110px_auto]">
+                    <li key={r.id} data-testid={`room-${r.code}`} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 lg:grid-cols-[28px_minmax(0,1.6fr)_110px_90px_120px_110px_330px]">
                       <input type="checkbox" aria-label={`Select ${r.short}`} disabled={!r.canManage} checked={sel.has(r.code)} onChange={() => toggle(r.code)} className="h-4 w-4 accent-[var(--d-maroon)]" />
                       <div className="flex min-w-0 items-center gap-3">
                         <CommitteeIcon icon={r.icon} size={34} />

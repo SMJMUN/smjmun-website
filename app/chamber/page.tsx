@@ -26,7 +26,7 @@ export default function DaisHome() {
         <section>
           <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--d-gold-2)]">SMJMUN · Live committee console</p>
           <h1 className="font-display text-[44px] font-bold leading-[1.02] tracking-tight sm:text-6xl">
-            Run your committee <span className="font-display font-semibold italic text-[var(--d-gold)]">right.</span>
+            Every committee, <span className="font-display font-semibold italic text-[var(--d-gold)]">in session.</span>
           </h1>
           <p className="mt-5 max-w-md text-[17px] leading-relaxed text-[var(--d-muted)]">
             Roll call, speakers&apos; lists, motions, documents, voting and scoring. One session for the Executive Board, every delegate on their phone.
@@ -75,7 +75,7 @@ export default function DaisHome() {
 
 /** Decorative console preview built from real components (no screenshots). */
 function Preview() {
-  const flags = [["Austria", "at"], ["Brazil", "br"], ["China", "cn"], ["Denmark", "dk"], ["Egypt", "eg"], ["France", "fr"], ["India", "in"]] as const;
+  const flags = [["Brazil", "br"], ["Germany", "de"], ["India", "in"], ["Japan", "jp"], ["Nigeria", "ng"], ["South Africa", "za"], ["United States", "us"]] as const;
   return (
     <div className="relative mx-auto w-full max-w-[620px]" aria-hidden>
       <div className="overflow-hidden rounded-[22px] border-[6px] border-[#1a1416] bg-[#1a1416] shadow-[0_40px_80px_-30px_rgba(22,8,9,0.6)]">
@@ -84,8 +84,8 @@ function Preview() {
             <div className="mb-3 flex items-center gap-2">
               <Flag iso="un" name="UN" size={26} />
               <div>
-                <div className="text-[12px] font-extrabold">UNSC</div>
-                <div className="text-[8px] text-[var(--d-side-muted)]">Situation in Haiti</div>
+                <div className="text-[12px] font-extrabold">WHO</div>
+                <div className="text-[8px] text-[var(--d-side-muted)]">Pandemic Preparedness</div>
               </div>
             </div>
             {flags.map(([n, i], k) => (
@@ -102,8 +102,8 @@ function Preview() {
                 <Flag key={n} iso={i} name={n} size={18} />
               ))}
             </div>
-            <Flag iso="at" name="Austria" size={86} className="d-live-ring" />
-            <div className="mt-2 text-lg font-extrabold">Austria</div>
+            <Flag iso="br" name="Brazil" size={86} className="d-live-ring" />
+            <div className="mt-2 text-lg font-extrabold">Brazil</div>
             <div className="tnum text-5xl font-black tracking-tight">1:30</div>
             <div className="mt-3 h-1 w-40 rounded-full bg-[var(--d-gold)]" />
             <div className="mt-4 flex gap-2">
@@ -114,10 +114,10 @@ function Preview() {
         </div>
       </div>
       <div className="absolute -bottom-8 -left-4 hidden w-[150px] overflow-hidden rounded-[22px] border-[5px] border-[#1a1416] bg-[var(--d-bg)] shadow-2xl sm:block">
-        <div className="d-side px-2 py-2 text-[9px] font-bold">UNSC · Delegate</div>
+        <div className="d-side px-2 py-2 text-[9px] font-bold">WHO · Delegate</div>
         <div className="flex flex-col items-center p-3">
-          <Flag iso="cn" name="China" size={44} />
-          <div className="mt-1 text-[10px] font-bold">China</div>
+          <Flag iso="de" name="Germany" size={44} />
+          <div className="mt-1 text-[10px] font-bold">Germany</div>
           <div className="tnum text-xl font-black">0:42</div>
           <div className="mt-2 grid w-full grid-cols-2 gap-1">
             <span className="rounded bg-[var(--d-gold)] py-1 text-center text-[7px] font-bold text-white">FOR</span>

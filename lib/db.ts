@@ -1,3 +1,5 @@
+import dns from "node:dns";
+import net from "node:net";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool, type PoolClient, type PoolConfig } from "pg";
@@ -15,7 +17,7 @@ import { Pool, type PoolClient, type PoolConfig } from "pg";
  */
 
 // Bump when the pool/client configuration changes so dev hot-reload picks it up.
-const CLIENT_VERSION = 5;
+const CLIENT_VERSION = 6;
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -71,9 +73,82 @@ class ResilientPool extends Pool {
   }
 }
 
+const fallbackResolver = new dns.Resolver();
+fallbackResolver.setServers(["1.1.1.1", "8.8.8.8"]);
+const fallbackDnsCache = new Map<string, { addresses: string[]; expiresAt: number }>();
+
+/**
+ * Custom lookup that uses OS DNS first and falls back to public resolvers
+ * (1.1.1.1 / 8.8.8.8) when the local/ISP DNS refuses to resolve the host.
+ */
+function fallbackLookup(
+  hostname: string,
+  options: dns.LookupOptions,
+  callback: (
+    err: NodeJS.ErrnoException | null,
+    address: string | dns.LookupAddress[],
+    family?: number
+  ) => void
+) {
+  const opts = typeof options === "function" ? {} : options;
+  const cb = typeof options === "function" ? (options as unknown as typeof callback) : callback;
+
+  const reply = (addresses: string[]) => {
+    if (opts.all) {
+      cb(null, addresses.map((address) => ({ address, family: 4 })));
+    } else {
+      cb(null, addresses[0], 4);
+    }
+  };
+
+  dns.lookup(hostname, opts, (err, address, family) => {
+    if (!err) {
+      cb(null, address, family);
+      return;
+    }
+    if (net.isIP(hostname) !== 0) {
+      cb(err, "");
+      return;
+    }
+
+    const cached = fallbackDnsCache.get(hostname);
+    if (cached && cached.expiresAt > Date.now()) {
+      reply(cached.addresses);
+      return;
+    }
+
+    fallbackResolver.resolve4(hostname, (resolveErr, addresses) => {
+      if (resolveErr || !addresses?.length) {
+        cb(err, "");
+        return;
+      }
+      fallbackDnsCache.set(hostname, { addresses, expiresAt: Date.now() + 60_000 });
+      reply(addresses);
+    });
+  });
+}
+
+class FallbackDnsSocket extends net.Socket {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  override connect(portOrOptions: any, hostOrCb?: any, cb?: any): this {
+    if (typeof portOrOptions === "number" && typeof hostOrCb === "string") {
+      return super.connect(
+        {
+          port: portOrOptions,
+          host: hostOrCb,
+          lookup: fallbackLookup as unknown as net.LookupFunction,
+        },
+        cb
+      );
+    }
+    return super.connect(portOrOptions, hostOrCb, cb);
+  }
+}
+
 function createPrismaClient(): PrismaClient {
   const pool = new ResilientPool({
     connectionString: process.env.DATABASE_URL,
+    stream: () => new FallbackDnsSocket(),
     max: 20, // the live view runs ~16 queries in parallel
     // Opening a TLS connection to a remote database costs several round
     // trips (~3 s from India to us-east-1). Keep warm connections around

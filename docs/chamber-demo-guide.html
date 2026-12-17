@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMJMUN Chamber · Client Demo & Video Script Guide (Hinglish)</title>
+<meta name="description" content="Complete end-to-end Hinglish walkthrough guide for SMJMUN Chamber (Setup, Organizer Desk, Chair & Co-Chair Console, Day 1-4 Loop, Marksheet, Report & Certificates).">
+<style>
+:root{
+  --bg:#f7f7f4; --surface:#ffffff; --surface-2:#f0efe9; --text:#1d1d1b; --muted:#5f5e58; --border:#dddcd4;
+  --accent:#2f5bd3; --accent-soft:#e7edfb; --good:#1e7a4c; --good-soft:#e3f3ea; --warn:#a15c00; --warn-soft:#fbf0dc;
+  --bad:#b3261e; --bad-soft:#fbe7e5; --code-bg:#f2f1ec; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141413; --surface:#1d1d1b; --surface-2:#252522; --text:#ecebe6; --muted:#a3a29a; --border:#34332f;
+    --accent:#8aa8ff; --accent-soft:#1f2a47; --good:#6fd39f; --good-soft:#163325; --warn:#f0b357; --warn-soft:#3a2a10;
+    --bad:#ff8a80; --bad-soft:#3d1a17; --code-bg:#22221f;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141413; --surface:#1d1d1b; --surface-2:#252522; --text:#ecebe6; --muted:#a3a29a; --border:#34332f;
+  --accent:#8aa8ff; --accent-soft:#1f2a47; --good:#6fd39f; --good-soft:#163325; --warn:#f0b357; --warn-soft:#3a2a10;
+  --bad:#ff8a80; --bad-soft:#3d1a17; --code-bg:#22221f;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+code,pre{font-family:var(--mono);font-size:.86em}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.5}
+pre code{background:none;padding:0}
+.layout{display:grid;grid-template-columns:265px minmax(0,1fr);max-width:1280px;margin:0 auto}
+nav.toc{position:sticky;top:0;height:100vh;overflow-y:auto;padding:24px 16px;border-right:1px solid var(--border)}
+nav.toc .brand{font-weight:700;font-size:15px;margin-bottom:4px}
+nav.toc .sub{color:var(--muted);font-size:12.5px;margin-bottom:14px}
+nav.toc .group-lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 8px 4px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;font-size:13.5px;padding:5px 8px;border-radius:6px}
+nav.toc a:hover, nav.toc a.active{background:var(--surface-2);color:var(--text)}
+main{padding:36px 40px 88px;min-width:0}
+header.hero h1{font-size:34px;line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+header.hero p.lead{font-size:18px;color:var(--muted);margin:0 0 20px;max-width:800px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;align-items:center}
+.pill{font-size:12.5px;padding:3px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);color:var(--muted)}
+.pill.good{background:var(--good-soft);border-color:transparent;color:var(--good);font-weight:600}
+section{margin-top:56px;scroll-margin-top:16px}
+h2{font-size:24px;margin:0 0 12px;letter-spacing:-.01em}
+h3{font-size:18px;margin:26px 0 10px}
+p{max-width:840px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px 20px}
+.summary{border-left:4px solid var(--accent)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stat .n{font-size:28px;font-weight:700}
+.stat .l{color:var(--muted);font-size:13.5px}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface);margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--surface-2);font-weight:600;font-size:13px;color:var(--muted);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.t-new{background:var(--accent-soft);color:var(--accent)}
+.t-wire{background:var(--warn-soft);color:var(--warn)}
+.t-ok{background:var(--good-soft);color:var(--good)}
+.t-gap{background:var(--bad-soft);color:var(--bad)}
+ol.rules{padding-left:22px;max-width:840px}
+ol.rules li{margin:7px 0}
+.layer h4{margin:0 0 6px;font-size:15px}
+.layer p{margin:0;color:var(--muted);font-size:14px}
+.diagram{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:720px;height:auto}
+svg text{font-family:var(--sans);fill:var(--text)}
+svg .box{fill:var(--surface-2);stroke:var(--border)}
+svg .box-a{fill:var(--accent-soft);stroke:var(--accent)}
+svg .box-g{fill:var(--good-soft);stroke:var(--good)}
+svg .box-w{fill:var(--warn-soft);stroke:var(--warn)}
+svg .ln{stroke:var(--muted);fill:none;stroke-width:1.5}
+svg .ln-g{stroke:var(--good);fill:none;stroke-width:1.5}
+svg .ln-a{stroke:var(--accent);fill:none;stroke-width:1.5}
+svg .small{font-size:11.5px;fill:var(--muted)}
+svg .lbl{font-size:13px;font-weight:600}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;max-width:880px}
+.steps li{position:relative;padding:10px 12px 10px 48px;border-left:2px solid var(--border);margin-left:14px}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:-14px;top:9px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+:root[data-theme="dark"] .steps li::before{color:#111}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .steps li::before{color:#111}}
+.who{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-right:6px}
+.who.org{color:var(--accent)} .who.chair{color:var(--good)} .who.co{color:var(--warn)} .who.sys{color:var(--muted)}
+details.flow{background:var(--surface);border:1px solid var(--border);border-radius:10px;margin:10px 0}
+details.flow summary{cursor:pointer;padding:14px 18px;font-weight:600;list-style:none;display:flex;align-items:center;gap:10px}
+details.flow summary::-webkit-details-marker{display:none}
+details.flow summary::before{content:"▸";color:var(--muted);font-size:13px}
+details.flow[open] summary::before{content:"▾"}
+details.flow .body{padding:0 18px 16px;border-top:1px solid var(--border);padding-top:14px}
+.say{background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:10px 14px;margin:10px 0;font-size:14.5px}
+.say strong{color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:2px}
+.phase{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px;padding:18px 0;border-top:1px solid var(--border)}
+.phase:first-of-type{border-top:none}
+.phase .ph{font-weight:700}
+.phase .days{color:var(--muted);font-size:13px}
+.phase ul{margin:6px 0;padding-left:20px}
+.done{background:var(--good-soft);border-radius:8px;padding:8px 12px;font-size:14px;margin-top:8px}
+.callout{background:var(--warn-soft);border:1px solid var(--border);border-radius:10px;padding:14px 18px;margin:12px 0}
+.callout.bad{background:var(--bad-soft)}
+.callout.good{background:var(--good-soft)}
+.controls-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{font:inherit;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.shot-check{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);cursor:pointer;margin-left:auto}
+.shot-check input{width:15px;height:15px;accent-color:var(--good);cursor:pointer}
+details.flow.shot-done{border-color:var(--good)}
+details.flow.shot-done summary{background:var(--good-soft);border-radius:9px}
+.part-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 8px;border-radius:6px;background:var(--surface-2);color:var(--muted)}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  nav.toc{position:static;height:auto;border-right:none;border-bottom:1px solid var(--border);padding:16px}
+  nav.toc .links{display:flex;flex-wrap:wrap;gap:4px}
+  main{padding:24px 16px 60px}
+  .g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .phase{grid-template-columns:1fr;gap:4px}
+}
+@media (max-width:560px){
+  .g2,.g3,.g4{grid-template-columns:1fr}
+  header.hero h1{font-size:27px}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <div class="brand">SMJMUN Chamber Guide</div>
+  <div class="sub">Video Script &amp; Feature Check · Hinglish</div>
+  <div class="links">
+    <div class="group-lbl">Overview &amp; Audit</div>
+    <a href="#summary">1. Big Picture &amp; Flow</a>
+    <a href="#verify">2. Code Verification (Check)</a>
+    <div class="group-lbl">Organizer Side</div>
+    <a href="#part1">Part 1 · Setup (2 Paths)</a>
+    <a href="#part2">Part 2 · Organizer A (Live Floor)</a>
+    <a href="#part3">Part 3 · Organizer B (Monitor &amp; Mic)</a>
+    <div class="group-lbl">Chair &amp; Co-Chair</div>
+    <a href="#part4">Part 4 · Join, Room Setup &amp; Roll Call</a>
+    <a href="#part5">Part 5 · Chair A (GSL, Yield, Remarks)</a>
+    <a href="#part6">Part 6 · Chair B (Motions &amp; Caucuses)</a>
+    <a href="#part7">Part 7 · Chair C (Docs, Amends, Voting)</a>
+    <a href="#part8">Part 8 · Chair D (QR, Chat, Settings)</a>
+    <div class="group-lbl">End-to-End Loop</div>
+    <a href="#part9">Part 9 · Day 1→4, Marksheet &amp; Certs</a>
+    <a href="#script">Part 10 · Video Shot Order</a>
+  </div>
+  <div class="controls-row">
+    <button class="btn" id="themeBtn" type="button">Toggle theme</button>
+    <button class="btn" id="expandBtn" type="button">Expand all</button>
+    <button class="btn" id="resetShotsBtn" type="button">Reset ticks</button>
+  </div>
+</nav>
+
+<main>
+<header class="hero" id="summary">
+  <h1>SMJMUN Chamber — Complete Video Demo Guide</h1>
+  <p class="lead">Setup se lekar Organizer Desk, Chair &amp; Co-Chair Console, Day 1 se Day 4 tak ka poora loop, Marksheet, Report aur Certificates — har ek screen, button aur flow code se verified hai.</p>
+  <div class="meta">
+    <span class="pill">Language: Hinglish</span>
+    <span class="pill">Scope: Setup · Organizer · Chair &amp; Co-Chair</span>
+    <span class="pill">Delegates App: Excluded (Sirf Chair interaction covered)</span>
+    <span class="pill good" id="shotProgress">0 / 11 scenes ticked</span>
+  </div>
+  <div class="card summary">
+    <p style="margin:0"><strong>Is guide ko kaise use karein:</strong> Video ko <strong>9 chhote parts</strong> mein record karo taaki client overwhelmed na ho. Har part ke andar <strong>"Screen par kya dikhana hai"</strong> + <strong>"Mic par kya bolna hai (Hinglish script cue)"</strong> diya gaya hai. Har scene record karne ke baad upar right mein checkbox tick kar sakte ho. <em>Note: Sabhi routes, buttons aur numbers directly <code>app/chamber/</code> codebase se verify kiye gaye hain.</em></p>
+  </div>
+</header>
+
+<section id="arch">
+  <h2>1. Big Picture: End-to-End Chamber Architecture</h2>
+  <div class="grid g4">
+    <div class="card stat"><div class="n">4 Tabs</div><div class="l">Organizer Desk: Conference, Live floor, Committees, Set up</div></div>
+    <div class="card stat"><div class="n">2 Chair Modes</div><div class="l">Moderator (Gavel + Floor) &amp; Commenter (Private Ratings)</div></div>
+    <div class="card stat"><div class="n">7 Motions</div><div class="l">Mod, Unmod, Tour, COTW, Custom, Suspend, Close Debate</div></div>
+    <div class="card stat"><div class="n">Day 1 → 4+</div><div class="l">Day-wise log, Marksheet, Approval, Report &amp; A4 Certificates</div></div>
+  </div>
+
+  <div class="diagram" style="margin-top:14px" role="img" aria-label="End to end MUN Chamber flow from Organizer setup to Chair console to Marksheet, Report and Certificates.">
+  <svg viewBox="0 0 920 320" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+    <rect x="20" y="30" width="190" height="84" rx="8" class="box-a"/>
+    <text x="115" y="56" text-anchor="middle" class="lbl">Part 1 · Setup</text>
+    <text x="115" y="74" text-anchor="middle" class="small">Set up Wizard OR Conference</text>
+    <text x="115" y="90" text-anchor="middle" class="small">Import · CSV · Auto Allot · Codes</text>
+
+    <rect x="255" y="30" width="195" height="84" rx="8" class="box-a"/>
+    <text x="352" y="56" text-anchor="middle" class="lbl">Parts 2–3 · Organizer</text>
+    <text x="352" y="74" text-anchor="middle" class="small">Live Floor · Broadcast · KPIs</text>
+    <text x="352" y="90" text-anchor="middle" class="small">Monitor · Listen-in Mic · Chat</text>
+
+    <rect x="495" y="30" width="205" height="84" rx="8" class="box-g"/>
+    <text x="597" y="56" text-anchor="middle" class="lbl">Parts 4–8 · Chair &amp; Co-Chair</text>
+    <text x="597" y="74" text-anchor="middle" class="small">Roll Call · GSL · Motions · Docs</text>
+    <text x="597" y="90" text-anchor="middle" class="small">Amends · Device/Roll-Call Vote</text>
+
+    <rect x="740" y="30" width="160" height="84" rx="8" class="box-w"/>
+    <text x="820" y="56" text-anchor="middle" class="lbl">Part 9 · Wrap-up</text>
+    <text x="820" y="74" text-anchor="middle" class="small">Marksheet · Winners</text>
+    <text x="820" y="90" text-anchor="middle" class="small">Report · Certificates</text>
+
+    <line x1="210" y1="72" x2="253" y2="72" class="ln" marker-end="url(#ar)"/>
+    <line x1="450" y1="72" x2="493" y2="72" class="ln" marker-end="url(#ar)"/>
+    <line x1="700" y1="72" x2="738" y2="72" class="ln" marker-end="url(#ar)"/>
+
+    <rect x="120" y="175" width="680" height="106" rx="10" class="box"/>
+    <text x="460" y="200" text-anchor="middle" class="lbl">Day 1  →  Day 2  →  Day 3  →  Day 4  Conference Loop (DayChip Switcher)</text>
+    <text x="460" y="222" text-anchor="middle" class="small">Roll Call (P / PV / A)  ▸  GSL / Speakers  ▸  Motions &amp; Caucuses  ▸  Working Papers &amp; Draft Resolutions</text>
+    <text x="460" y="242" text-anchor="middle" class="small">Intro Timers + Amendments  ▸  Roll-Call / Device Voting + Rights  ▸  Private Remarks &amp; Quality Ratings  ▸  Day Marks</text>
+    <text x="460" y="264" text-anchor="middle" class="small">Chair submits Winners → Organizer approves on Live Floor → Full Report &amp; Printable A4 Certificates unlock</text>
+
+    <path d="M597,114 L597,173" class="ln-g" marker-end="url(#ar)"/>
+    <path d="M820,175 L820,116" class="ln-a" marker-end="url(#ar)"/>
+  </svg>
+  </div>
+</section>
+
+<section id="verify">
+  <h2>2. Code Verification: Video Checklist vs Actual App</h2>
+  <p>Aapne jo features bole the unko maine actual codebase (<code>app/chamber/</code> aur <code>lib/dais/</code>) se cross-check kiya hai. Jo cheezein exact waisi hain aur jahan UI thoda alag kaam karta hai, dono niche clear hain — taaki video mein aap bilkul accurate baat bolo:</p>
+
+  <div class="table-wrap"><table>
+    <tr><th>Jo Aapne Socha / Bola</th><th>Actual App Reality (Code Verified)</th><th>Status</th></tr>
+    <tr><td>Conference select → Delegates &amp; Committees tabs, Upload CSV, Add manually, Import from website, Allocated vs Unallotted review</td><td>Exact same! <code>Conference</code> tab mein <code>Delegates</code> (<code>Add one</code>, <code>Upload sheet</code>, <code>Import from website</code>, <code>Still to do</code> filters) aur <code>Committees</code> (<code>Auto allot</code>, <code>Fill countries</code>, <code>Create rooms</code>) sab hai.</td><td><span class="tag t-ok">100% Live</span></td></tr>
+    <tr><td>Live floor: kaunsi committee chal rahi hai (Delhi, Indore Acropolis), All rooms, Refresh</td><td>Exact same! <code>Live floor</code> mein Conference filter dropdown, <code>In session</code> vs <code>All rooms</code> toggle aur Refresh button hai.</td><td><span class="tag t-ok">100% Live</span></td></tr>
+    <tr><td>Monitor page: GSL, Present, Absent, Active now, Not spoken, Listen-in audio</td><td>Exact same! <code>/chamber/org/[code]</code> mein <code>All</code>, <code>Present</code>, <code>Absent</code>, <code>Active now</code>, <code>Not spoken</code> pills + right sidebar mein <code>Listen in</code> audio player hai. <em>Note: Audio sunne ke liye pehle Live card par <code>Monitor</code> kholna hota hai.</em></td><td><span class="tag t-ok">100% Live</span></td></tr>
+    <tr><td>Chair &amp; Co-Chair split + Session code &amp; Chair code</td><td>Exact same! <code>/chamber/join</code> par Chair role mein <code>Moderator</code> (Gavel) aur <code>Commenter</code> (Private notes + ratings) dono hain, plus 4-digit Chair code lagta hai.</td><td><span class="tag t-ok">100% Live</span></td></tr>
+    <tr><td>Points (+5 attendance, +10 GSL) &amp; People ("13 of X joined")</td><td>Exact same! <code>Settings → Points</code> mein Attendance <code>+5</code>, GSL <code>+10</code>, Caucus <code>+8</code>, WP <code>+10</code>, DR <code>+20</code> sab customizable hain; <code>Settings → People</code> mein <code>X of Y joined</code> dikhta hai.</td><td><span class="tag t-ok">100% Live</span></td></tr>
+    <tr><td>Draft Resolution, Introduction, Amendments, Voting (Simple, Device voting, Roll call, Rights, Veto)</td><td>Exact same! <code>Documents</code> (WP/DR + 3-stage Intro timers + Amendments + Original/Final Draft) aur <code>VoteView</code> (Roll-call carousel + Device voting + Pass 2nd round + With Rights + P5/Custom Veto) poora live hai.</td><td><span class="tag t-ok">100% Live</span></td></tr>
+    <tr><td>Power off button, On Air mic, QR card, Chat, Remarks, Yield, Reply</td><td>Exact same! Header mein <code>Power</code> (End session), <code>Room mic</code> (On air), <code>Session code</code> (QR modal), <code>Chat</code>, aur stage par <code>Yield</code>, <code>Reply</code>, <code>Remark</code> sab hain.</td><td><span class="tag t-ok">100% Live</span></td></tr>
+    <tr><td>Points (Order / Inquiry / Personal Privilege) &amp; Yield to Questions</td><td>Alag dedicated "Points" button ya "Yield to Questions" nahi hai. Points ke liye Chair <code>Motions → Custom</code> use karta hai, aur Q&amp;A document <code>Introduction</code> ke 3rd timer stage mein aata hai.</td><td><span class="tag t-wire">Via Custom / Intro</span></td></tr>
+    <tr><td>Motion voting on delegate devices</td><td>Motions par voting room mein voice/placard se hoti hai aur Chair <code>Accept</code> / <code>Reject</code> dabata hai. Device voting sirf Draft Resolutions, Substantive Votes aur Amendments par hoti hai.</td><td><span class="tag t-wire">Chair Accept/Reject</span></td></tr>
+    <tr><td>Friendly vs Unfriendly Amendments &amp; Separate Signatories</td><td>Amendments mein Friendly/Unfriendly label nahi hai (<code>Add/Replace/Delete</code> diff + <code>Roll-call vote</code> ya <code>Record placard count</code> hai). Docs mein sirf ek <code>Sponsors</code> field hai (label rename ho sakta hai).</td><td><span class="tag t-gap">Simplified in UI</span></td></tr>
+    <tr><td>Organizer desk par Marksheet data entry</td><td>Marksheet <code>/chamber/org</code> par nahi, balki Room Console ke <code>Trophy → Awards → Marksheet</code> mein hai (Excel/CSV import + Day 1/2/3 entry). Organizer <code>Console</code> button se room mein jaakar bhi dekh/edit sakta hai, aur <code>Live floor</code> se Winners <code>Approve</code>/<code>Return</code> karta hai.</td><td><span class="tag t-wire">Inside Trophy → Awards</span></td></tr>
+  </table></div>
+</section>
+
+<!-- ==================== PART 1 ==================== -->
+<section id="part1">
+  <h2>Part 1 · Setup (Conference, Committees &amp; Delegates)</h2>
+  <p>Yahan se video start karo. Client ko dikhao ki ek MUN conference ko <strong>do tarikon</strong> se setup kar sakte hain: agar poori website registrations aur country allotments manage karni ho toh <strong><code>Conference</code> tab</strong>, aur agar 2 minute mein quick rooms kholne hon toh <strong><code>Set up</code> wizard</strong>.</p>
+
+  <details class="flow" open data-shot="p1-a">
+    <summary><span class="part-badge">Scene 1A</span> <span>Full Setup via <code>Conference</code> Tab (Website Import + Allotment + Rooms)</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Sabse pehle hum Organizer Desk par login karte hain (<code>/chamber/org</code> par Email OTP se). Agar hamari conference website par live hai — jaise SMJMUN New Delhi 2027 ya Indore Acropolis — toh hum <code>Conference</code> tab mein aakar conference select karte hain. Yahan humein do tabs milte hain: <b>Delegates</b> aur <b>Committees</b>."</div>
+      <ol class="steps">
+        <li><span class="who org">Delegates Tab</span> Teen tarike dikhao delegates laane ke: <strong><code>Import from website</code></strong> (paid registrations direct sync karta hai aur non-paid/conflict ko <code>Review</code> mein daalta hai), <strong><code>Upload sheet</code></strong> (<code>delegates-template.csv</code> download karke Excel/CSV upload), aur <strong><code>Add one</code></strong> (VIP/Press/manual entry with reason).</li>
+        <li><span class="who org">KPIs &amp; Filters</span> Upar 4 stat cards dikhao: <em>Delegates in the pool</em>, <em>From the website</em>, <em>Added by you</em>, aur <em>Need a decision</em>. Niche <strong>"Still to do"</strong> banner par click karke dikhao ki kaun <code>Not allotted</code> hai, kiske paas <code>No country</code> hai, aur kaun <code>Review</code> mein hai. Inline dropdown se kisi bhi delegate ko committee &amp; country assign karke dikhao (taken countries greyed/labeled rehte hain).</li>
+        <li><span class="who org">Committees Tab</span> Sub-tab <code>Committees</code> kholo. <code>From website</code> se Sanity committees sync karo ya <code>Add committee</code> se nayi banao (fixed portfolio list + <code>P5 hold a veto</code> toggle).</li>
+        <li><span class="who org">Auto Allot &amp; Rooms</span> <strong><code>Auto allot</code></strong> dabao (preference ke hisaab se seat fill hoti hai), phir <strong><code>Fill countries</code></strong>. Ab upar Rooms Bar par <strong><code>Create N rooms</code></strong> dabao — har committee ka live room, <strong>Session Code</strong> aur <strong>Chair Code</strong> ban jayega! <strong><code>Codes sheet</code></strong> dabakar CSV download dikha do.</li>
+      </ol>
+    </div>
+  </details>
+
+  <details class="flow" data-shot="p1-b">
+    <summary><span class="part-badge">Scene 1B</span> <span>Quick Bulk Setup via <code>Set up</code> Tab (2-Minute Fast Mode)</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Agar kisi organizer ko bina website allotment ke turant multiple committees live karni hain, toh woh seedha <code>Set up</code> tab use kar sakta hai. Yeh optional hai — aap delegates ki sheet abhi upload kar sakte ho ya baad mein bhi add kar sakte ho."</div>
+      <ol class="steps">
+        <li><span class="who org">Step 1</span> Conference name dalo (e.g., <code>SMJMUN New Delhi 2027</code>).</li>
+        <li><span class="who org">Step 2</span> Quick chips (<code>UNSC</code>, <code>UNGA</code>, <code>DISEC</code>, <code>AIPPM</code>, <code>Lok Sabha</code>, etc.) par click karke committees add karo, topic aur Executive Board names (comma-separated) likho.</li>
+        <li><span class="who org">Step 3 (Optional)</span> Chaaho toh <code>Download a template</code> (<code>smj-chamber-allotment-template.csv</code>) dikhakar allotment sheet upload karo, ya skip karke seedha <strong><code>Create N committees</code></strong> daba do. Screen par saare Session Codes aur Chair Codes + <code>Download codes sheet</code> button aa jata hai.</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- ==================== PART 2 ==================== -->
+<section id="part2">
+  <h2>Part 2 · Organizer Desk — Part A (<code>Committees</code> &amp; <code>Live floor</code>)</h2>
+  <p>Is part mein client ko dikhao ki conference start hone par Secretariat / Organizer ek hi jagah se poore event ko kaise dekhta aur control karta hai.</p>
+
+  <details class="flow" open data-shot="p2-a">
+    <summary><span class="part-badge">Scene 2</span> <span><code>Committees</code> List &amp; <code>Live floor</code> Control Room</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Jab hamare rooms ready ho jaate hain, toh <code>Committees</code> tab mein humein conference-wise saari committees aur unke Session Code + Chair Code dikh jaate hain — yahan se hum <code>Monitor</code> ya seedha <code>Console</code> bhi khol sakte hain, ya SMJ Live Command se committees import kar sakte hain. Ab chalte hain conference ke main dashboard par: <b>Live floor</b>."</div>
+      <ol class="steps">
+        <li><span class="who org">Filters &amp; Refresh</span> <code>Live floor</code> par upar Conference dropdown kholkar dikhao (e.g., <em>All conferences</em> vs <em>SMJMUN Delhi</em> vs <em>Indore Acropolis</em>). Phir <strong><code>In session</code></strong> aur <strong><code>All rooms</code></strong> toggle dikhao + <strong>Refresh</strong> icon (waise har 4 sec mein auto-refresh hota hai).</li>
+        <li><span class="who org">6 Live KPIs</span> Upar 6 tiles explain karo: <code>in session</code>, <code>present</code> (e.g. 42/60), <code>voting now</code>, <code>mics on air</code>, <code>chair messages</code>, aur <code>awards to OK</code>.</li>
+        <li><span class="who org">Broadcast</span> <strong>"Announce to committees"</strong> mein target chuno (<em>All in session</em> ya koi ek committee), preset button <em>"Lunch break in 10 minutes"</em> click karke <code>Send</code> karo. Dikhao ki cards par <code>Delivered · awaiting "Got it"</code> aur ack hone par <code>✓ Seen by...</code> dikhta hai!</li>
+        <li><span class="who org">Committee Cards</span> Ek card par point karo: Phase badge (<em>Setting up</em>, <em>Roll call</em>, <em>In session</em>, <em>Ended</em>), <code>Day X</code> badge, <code>On air</code> badge, abhi floor par kya chal raha hai (current speaker + timer ya voting bar), idle alert (>20 min inactivity), aur 4 mini-stats (<code>present</code>, <code>speeches</code>, <code>motions</code>, <code>docs</code>).</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- ==================== PART 3 ==================== -->
+<section id="part3">
+  <h2>Part 3 · Organizer Desk — Part B (<code>Monitor</code> &amp; <code>Listen in</code>)</h2>
+  <p>Kisi bhi committee card par <strong><code>Monitor</code></strong> click karke <code>/chamber/org/[code]</code> kholo. Yeh Organizer ka read-only live X-ray view hai.</p>
+
+  <details class="flow" open data-shot="p3-a">
+    <summary><span class="part-badge">Scene 3</span> <span>Live Committee Monitor, Delegate Filters, Mic Audio &amp; EB Chat</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Agar humein kisi ek committee ke andar detail mein dekhna ho ki room mein kya chal raha hai bina dais ko disturb kiye, toh hum <code>Monitor</code> kholte hain. Yahan live GSL, motions, documents, aur har ek delegate ka status dikhta hai — aur agar humein room ki awaaz sunni ho toh right side mein <b>Listen in</b> aur <b>Organizer desk chat</b> bhi hai."</div>
+      <ol class="steps">
+        <li><span class="who org">Header</span> Top bar par dikhao: Session code, <code>EB</code> Chair code, <code>Report</code> link, aur <strong><code>Take the console</code></strong> button (emergency mein organizer khud chair ban sakta hai).</li>
+        <li><span class="who org">Floor, Motions &amp; Docs</span> Left column mein <code>On the floor</code> (current speaker, live pulse ring, remaining timer, Up next flags, Moderator name), <code>Motions on the floor</code>, aur <code>Documents</code> (+ pending amendments count).</li>
+        <li><span class="who org">Delegates Filter Pills</span> <code>Delegates</code> section mein har pill par click karke dikhao: <strong><code>All</code></strong>, <strong><code>Present</code></strong>, <strong><code>Absent</code></strong>, <strong><code>Active now</code></strong> (jo abhi speaking/queue/voting mein hain), aur <strong><code>Not spoken</code></strong> (jo present hain par abhi tak bole nahi!). Green dot batata hai kaunsa delegate phone/laptop par online hai, plus unke speeches, speaking time, motions aur score pts.</li>
+        <li><span class="who org">Listen in &amp; Chat</span> Right sidebar mein <strong><code>Listen in</code></strong> panel dikhao: agar mic band hai toh <code>Ask the chairs to turn on the mic</code> button; agar On Air hai toh 22-bar live audio meter aur Volume slider! Uske niche <strong><code>Organizer desk</code></strong> private chat (sirf EB aur Organizers ke beech) aur <strong><code>Activity</code></strong> live log feed.</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- ==================== PART 4 ==================== -->
+<section id="part4">
+  <h2>Part 4 · Chair &amp; Co-Chair Onboarding (<code>Join</code>, <code>Setup</code> &amp; <code>Roll Call</code>)</h2>
+  <p>Ab Organizer side close karke video ko <strong>Executive Board (Chair &amp; Co-Chair)</strong> ke perspective par le aao. <em>(Delegates screen ko abhi skip karna hai — sirf Chair &amp; Co-Chair flow!)</em></p>
+
+  <details class="flow" open data-shot="p4-a">
+    <summary><span class="part-badge">Scene 4</span> <span><code>/chamber/join</code> (Moderator vs Commenter) → Room Setup → Roll Call</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Ab hum dekhte hain Executive Board — yaani Chair aur Co-Chair — apna session kaise join aur start karte hain. Organizer unhe Session Code aur 4-digit Chair Code deta hai. Ek hi room mein ek <b>Moderator</b> hota hai jo gavel aur timer chalata hai, aur saath mein jitne chahein <b>Commenter</b> chairs join kar sakte hain jo har speech par private remarks aur ratings dete hain."</div>
+      <ol class="steps">
+        <li><span class="who chair">Join Page</span> <code>/chamber</code> par Session Code dalo → <code>/chamber/join</code> par <strong><code>Chair</code></strong> select karo. Dikhao do modes: <strong><code>Moderator</code></strong> vs <strong><code>Commenter</code></strong>. Chair ka naam chuno (ya <code>+ New name</code>), 4-digit <code>Chair code</code> dalo aur <code>Open chair panel</code> dabao.</li>
+        <li><span class="who chair">Room Setup (agar naya room hai)</span> Agar room <code>setup</code> phase mein hai, toh Committee preset (e.g. <code>UNSC</code> choose karte hi P5 veto aur 15 members auto-load!), Topic, Chairs aur Delegations (Bundles ya Paste list + Observer toggle) dikhakar <strong><code>Start session</code></strong> dabao.</li>
+        <li><span class="who chair">Pre-Session Roll Call</span> Phone prompt (<em>"Will delegates join on their phones?"</em> → <code>Yes</code> par QR + Code dikhta hai). Dark card par <code>All present</code> / <code>All P+V</code> ya individual flags par <strong><code>A</code></strong> (Absent), <strong><code>P</code></strong> (Present), <strong><code>PV</code></strong> (Present &amp; Voting — observers ke liye disabled aur PV wale abstain nahi kar sakte!). Upar live <code>Present</code>, <code>2/3</code> aur <code>1/2+1</code> quorum counters dikhao, aur <strong><code>Begin session</code></strong> dabao.</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- ==================== PART 5 ==================== -->
+<section id="part5">
+  <h2>Part 5 · Chair Console — Part A (<code>GSL</code>, <code>Yield</code>, <code>RTR</code>, <code>Remarks</code> &amp; <code>Co-Chair</code>)</h2>
+  <p><code>Begin session</code> dabate hi main <strong>Chair Console</strong> khul jata hai. Yahan Moderator aur Co-Chair dono ka live coordination dikhana hai.</p>
+
+  <details class="flow" open data-shot="p5-a">
+    <summary><span class="part-badge">Scene 5</span> <span>Main Floor, GSL Queue, Timer Controls, Yield, Right of Reply &amp; Co-Chair View</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Jaise hi session shuru hota hai, hum General Speakers' List (GSL) par hote hain. Left sidebar mein saare present delegates hain — kisi par bhi click karo toh woh queue mein aa jaate hain, aur drag-and-drop se order badal sakte ho. Timer par click karo ya keyboard par <code>Space</code> dabao aur speech shuru! Co-Chair apne laptop par har speech ke liye private notes aur quality score de sakta hai."</div>
+      <ol class="steps">
+        <li><span class="who chair">Sidebar &amp; Queue</span> Left sidebar resize/collapse dikhao, <code>+ Add</code> se delegate add karo, queue mein drag-and-drop reorder dikhao. Flag ke corner par chhota gold badge batata hai delegate kitni baar bol chuka hai.</li>
+        <li><span class="who chair">Speaker Stage &amp; Shortcuts</span> Bottom bar se speaking time (<code>45s</code>, <code>60s</code>, <code>75s</code>, <code>90s</code>, ya custom) set karo. <code>Start</code> / <code>Pause</code> (<code>Space</code>), <code>Reset</code>, <code>Next</code> (<code>N</code> / <code>→</code>), aur <strong><code>Add time</code></strong> (<code>+15s</code>, <code>+30s</code>, <code>+60s</code>) dikhao. Settings mein Gavel knock sound (default last 15s + 0:00 par double knock) batao.</li>
+        <li><span class="who chair">Yield (3 Options)</span> Speech ke beech time bachne par <strong><code>Yield</code></strong> dabao aur 3 options dikhao: <em>Next speaker</em> (bacha time agle speaker mein add), <em>Another delegation</em> (side mein floating <code>AsideCard</code> timer khulta hai bina main queue bigade), ya <em>Yield to the chair</em>.</li>
+        <li><span class="who chair">Right of Reply (<code>Reply</code>)</span> Red <strong><code>Reply</code></strong> button dabao, delegation chuno, <code>15s / 30s / 60s</code> set karke <code>Grant</code> karo — floating card par alag timer chalega aur scoreboard mein +5 pts record honge.</li>
+        <li><span class="who chair">Moderator Remark</span> Control deck par <strong><code>Remark</code></strong> button dabao — current ya pichhli 4 speeches par private note likh sakte ho aur turant <code>-2, -1, +1, +2, +5</code> ya custom points adjust kar sakte ho.</li>
+        <li><span class="who co">Co-Chair Commenter View</span> Dusri tab/window (ya Moderator menu mein role) se <strong>Commenter View</strong> dikhao: live speaker + pichhli 40 speeches ki list, har speech ke saath <em>Private note</em> box (auto-save) aur 4 <em>Quality sliders</em> (<code>Diplomacy</code>, <code>Public Speaking</code>, <code>Collaboration</code>, <code>Content &amp; Research</code>, 0–10). Upar header mein <code>Eye</code> icon se floor peek aur <strong><code>Moderator</code> menu → <code>Take the gavel</code></strong> se Moderator aur Co-Chair instant role swap kar sakte hain!</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- ==================== PART 6 ==================== -->
+<section id="part6">
+  <h2>Part 6 · Chair Console — Part B (<code>Motions</code> &amp; <code>Caucuses</code>)</h2>
+  <p>Ab dikhao jab floor par delegates motions raise karte hain toh Chamber kaise automatically disruptiveness ke hisaab se sab sort kar deta hai.</p>
+
+  <details class="flow" open data-shot="p6-a">
+    <summary><span class="part-badge">Scene 6</span> <span>Motions Queue, Auto-Ranking, Moderated/Unmod/Tour/COTW Caucuses</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Ab jab committee mein motions aate hain, Chair upar <b>Motions</b> tab kholta hai. Aap ek saath 15 motions tak floor par add kar sakte ho — aur system unhe MUN ke disruptiveness rules ke hisaab se khud rank kar deta hai, aur bata deta hai ki pass hone ke liye Simple Majority (½+1) chahiye ya 2/3 majority."</div>
+      <ol class="steps">
+        <li><span class="who chair">Raise Motions</span> 2–3 motions raise karke dikhao: ek <strong><code>Moderated Caucus</code></strong> (Topic, Total time, Per delegate time — system khud dikhata hai <em>"10 delegates can speak"</em>), ek <strong><code>Unmoderated Caucus</code></strong>, aur ek <strong><code>Consultation of the Whole</code></strong> (ya <strong><code>Tour de Table</code></strong>).</li>
+        <li><span class="who chair">Custom / Suspend / End Debate</span> Dikhao ki <strong><code>Custom</code></strong> motion se koi bhi Point of Order / procedural motion daal sakte hain, <strong><code>Suspend</code></strong> se break ke liye suspend kar sakte hain, aur <strong><code>End Debate</code></strong> (Closure of Debate) pass hone par seedha Draft Resolution voting khul jati hai!</li>
+        <li><span class="who chair">Accept / Reject / Extend</span> Queue mein drag-and-drop reorder dikhao, phir Mod Caucus par <strong><code>Accept</code></strong> dabao. Mod Caucus chalne par niche Total Caucus Timer + <strong><code>Extend</code></strong> (<code>+5m</code> / <code>+10m</code> / custom) + <strong><code>End caucus</code></strong> dikhao.</li>
+        <li><span class="who chair">Unmod &amp; COTW Stages</span> Unmod mein bada countdown timer aur <em>Consultation of the Whole</em> mein saare present countries ka grid dikhao jahan tap karte hi unka speaking time count hota hai.</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- ==================== PART 7 ==================== -->
+<section id="part7">
+  <h2>Part 7 · Chair Console — Part C (<code>Documents</code>, <code>Amendments</code> &amp; <code>Voting</code>)</h2>
+  <p>Yeh committee ka sabse important climax part hai: Working Paper se Draft Resolution, uska Introduction, Amendments, aur final Voting!</p>
+
+  <details class="flow" open data-shot="p7-a">
+    <summary><span class="part-badge">Scene 7A</span> <span>Working Papers, Draft Resolutions, 3-Stage Intro &amp; Amendments</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Debate aage badhne par delegates Working Papers (<code>WP</code>) aur Draft Resolutions (<code>DR</code>) submit karte hain. Chair chaahe toh Settings se <em>Approve papers first</em> on rakh sakta hai, ya khud <b>Documents</b> tab se PDF ya Google Doc link + Sponsors ke saath submit aur Introduce kar sakta hai."</div>
+      <ol class="steps">
+        <li><span class="who chair">Submit &amp; Approve</span> Upar <code>Documents</code> tab kholo (`WP` aur `DR` sub-tabs). Ek Draft Resolution submit karke dikhao: auto-code <code>DR 1/1</code>, Title, Sponsors (flags chips), Google Docs link ya PDF upload (max 4 MB).</li>
+        <li><span class="who chair">Introduce (3 Timers!)</span> DR par <strong><code>Introduce</code></strong> dabao. Left side mein live PDF/Google Doc viewer khulta hai aur right side mein 3-stage planner: <strong>Reading time</strong>, <strong>Presentation</strong>, aur <strong>Q&amp;A</strong>. <code>Begin the introduction</code> dabakar stages ke beech switch karke dikhao, phir <code>Finish</code> karo (status <code>Introduced</code> ho jayega).</li>
+        <li><span class="who chair">Amendments &amp; Final Draft</span> DR card par <strong><code>Amendments</code></strong> kholo. Upar <em>Original draft</em> vs <em>Final draft (after amendments)</em> card dikhao. Ek amendment propose karo (<code>Add / Replace / Delete</code> on <code>Word / Line / Paragraph</code>, Clause number, old vs new text). Dikhao ki Chair us par <strong><code>Roll-call vote</code></strong> chala sakta hai ya turant <strong><code>Record placard count</code></strong> se pass/fail kar sakta hai, plus private <code>Add remark</code>!</li>
+      </ol>
+    </div>
+  </details>
+
+  <details class="flow" open data-shot="p7-b">
+    <summary><span class="part-badge">Scene 7B</span> <span>Full Voting Flow (Roll Call Setup → Device / Carousel Ballot → Rights → Result)</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Ab aata hai sabse exciting part — Draft Resolution par final Voting! Chahe aap Motion se <em>Closure of Debate</em> pass karo ya Documents se <em>Vote</em> dabao, pehle ek live Roll Call verification aur Rules sidebar khulta hai. Aap room mein placard se Roll-Call vote kara sakte ho, ya <b>Vote on devices</b> on karke har delegate ke phone par live secret ballot bhej sakte ho!"</div>
+      <ol class="steps">
+        <li><span class="who chair">Vote Setup &amp; 4 Rule Panels</span> DR ke <code>Vote</code> button par click karo. Center mein live Roll Call (PV wale abstain nahi kar sakte), left mein <code>Present / 2/3 / ½+1</code>, aur right mein 4 side panels dikhao: <strong>Pass threshold</strong> (Simple / 2/3 / Consensus + Quorum), <strong>Abstain</strong> (Count abstentions?, Votes with rights?, Pass?), <strong>Veto</strong> (Off / P5 / Unanimous / Custom), aur <strong>Voting</strong> (<code>Vote on devices</code> toggle — batata hai kitne voting delegates joined hain).</li>
+        <li><span class="who chair">Mode 1: Roll-Call Carousel</span> <code>Start voting</code> dabao. Flag carousel mein har country ke liye 6 options dikhao: <code>In favour</code>, <code>In favour with rights</code>, <code>Abstain</code>, <code>Pass</code> (yeh last mein 2nd round ke liye queue hoti hai jahan dubara Pass/Abstain nahi milta), <code>Against with rights</code>, <code>Against</code>. Agar P5/Veto holder <code>Against</code> dabaye toh confirmation popup aata hai: <em>"This is a veto. Record it?"</em>. Niche <code>Hide/Show tally</code> toggle bhi dikhao.</li>
+        <li><span class="who chair">Mode 2: Device Voting</span> (Optional switch karke dikhao) Jab <code>Vote on devices</code> ON ho, toh screen par <code>X/Y voted</code> counter aur waiting flags dikhte hain — vote secret rehta hai jab tak sab vote na karein ya Chair <strong><code>Reveal the vote</code></strong> na dabaye.</li>
+        <li><span class="who chair">Rights Speakers &amp; Result</span> Jin delegates ne <em>With rights</em> vote kiya tha, <code>Continue</code> karte hi unka alag <strong>Rights speakers</strong> stage khulta hai (60s timer). Uske baad aata hai grand <strong>Result Card</strong>: <code>Passed</code> / <code>Failed</code> / <code>Vetoed</code> / <code>No quorum</code> with full For/Against/Abstain/With rights breakdown!</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- ==================== PART 8 ==================== -->
+<section id="part8">
+  <h2>Part 8 · Chair Console — Part D (<code>QR</code>, <code>Chat</code>, <code>Mic</code>, <code>Settings</code>, <code>People</code> &amp; <code>Power Off</code>)</h2>
+  <p>Top-right tools tray mein jo features hain — unhe ek crisp 60–90 second tour mein cover karo.</p>
+
+  <details class="flow" open data-shot="p8-a">
+    <summary><span class="part-badge">Scene 8</span> <span>QR Projector Card, Chat App, On-Air Mic, Settings (Points &amp; People) &amp; End Session</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Top right toolbar mein Executive Board ke paas saare utility tools ek click par hain: projector par dikhane ke liye QR Code card, internal Chat, Organizer ko audio bhejne ke liye Room Mic, poori committee ke rules aur Points system customize karne ke liye Settings, aur session close karne ke liye Power off button."</div>
+      <ol class="steps">
+        <li><span class="who chair">QR Card</span> Code badge par click karo — fullscreen dark-maroon-gold projector modal khulta hai jahan bada Session Code, Join URL, <code>Copy link</code> aur scan-ready <strong>QR code</strong> hai.</li>
+        <li><span class="who chair">Chat Application</span> <code>Chat</code> icon kholo aur 5 tarah ke threads dikhao: <strong><code>Everyone</code></strong> (room broadcast), <strong><code>Organizer desk</code></strong> (private with organizers), <strong>Custom Groups</strong> (<code>+</code> button se blocs), <strong>Chair ↔ Chair DMs</strong>, aur <strong>Delegation ↔ Executive Board</strong> (saare chairs ko ek saath dikhta hai). File attachment aur GIF support bhi dikhao.</li>
+        <li><span class="who chair">Room Mic (On Air)</span> Header mein <code>Room mic</code> dabakar dikhao kaise Chair laptop mic se room audio stream kar sakta hai (<code>On air</code> badge sabki screen par dikhta hai, aur Organizer request bhej sakta hai).</li>
+        <li><span class="who chair">Settings → Access &amp; Motions</span> <code>Access</code> tab mein Session/Chair code, 4 delegate permissions (<em>Chat</em>, <em>Change own status</em>, <em>Join without approval</em>, <em>Submit papers</em>), Gavel sound timer, aur <code>Clock start on Next</code>. Sidebar niche 5 languages (<code>EN, HI, FR, ES, PT</code>). <code>Motions</code> tab mein disruptiveness order drag aur Document labels customization.</li>
+        <li><span class="who chair">Settings → Points &amp; People</span> <strong><code>Points</code></strong> tab zaroor dikhao: Attendance <code>+5</code>, GSL <code>+10</code>, Caucus <code>+8</code>, Speaking time <code>+1/min</code>, Motion raised/passed <code>+10</code>, Right of reply <code>+5</code>, WP <code>+10</code>, DR <code>+20</code>, DR passed <code>+10</code> + Objective vs Quality <strong>Ranking Blend wheel</strong>! Phir <strong><code>People</code></strong> tab kholo: Waiting room approval (<em>Let in / Deny</em>), aur Delegations list jahan <code>13 of 30 joined</code> aur green online dots dikhte hain.</li>
+        <li><span class="who chair">Power Off Button</span> Header mein rightmost <strong><code>Power</code></strong> icon (<em>End session</em>) par point karo (click karke confirm dikha sakte ho) — session cleanly end ho jaata hai aur zaroorat padne par <code>Reopen session</code> se wapas khul sakta hai.</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- ==================== PART 9 ==================== -->
+<section id="part9">
+  <h2>Part 9 · Multi-Day Loop (<code>Day 1 → Day 4</code>), <code>Marksheet</code>, <code>Report</code> &amp; <code>Certificates</code></h2>
+  <p>Client ko yeh dikhana sabse zaroori hai ki <strong>1-day ya 3–4 day ki poori conference</strong> end-to-end kaise close hoti hai — daily marking se lekar final PDF certificates print karne tak!</p>
+
+  <details class="flow" open data-shot="p9-a">
+    <summary><span class="part-badge">Scene 9</span> <span>Day Switcher, Trophy Scoreboard, Marksheet Data Entry, Organizer Approval, Full Report &amp; Certificates</span><label class="shot-check"><input type="checkbox"> Shot done</label></summary>
+    <div class="body">
+      <div class="say"><strong>Mic par kya bolna hai (Hinglish Cue)</strong>"Ek real MUN 2 se 4 din chalta hai. Har din ke shuru mein Moderator upar <b>Day 1</b> chip par click karke Day 2, Day 3 ya Day 4 select kar sakta hai — isse har din ki speeches, motions, votes aur marks alag record hote hain. Ab dekhte hain committee ka sabse powerful part: <b>Trophy / Scoreboard aur Marksheet</b>!"</div>
+      <ol class="steps">
+        <li><span class="who chair">Day 1 → Day 2 → Day 3 → Day 4</span> Header mein <code>Day 1</code> chip kholo aur dikhao ki Day 2, 3, 4 switch karte hi naya session segment banta hai aur report mein har din ka data alag dikhta hai.</li>
+        <li><span class="who chair">Trophy → Ranking, Records &amp; Matrix</span> Trophy icon (<code>Scoreboard</code>) kholo. <strong><code>Ranking</code></strong> tab mein kisi delegation par click karke breakdown bar, timeline aur <code>Adjust points</code> dikhao. <strong><code>Records</code></strong> tab mein ek delegate ka poora dossier (<em>"why you won / why you lost"</em> — caucus-by-caucus, har speech + chair remark). <strong><code>Matrix</code></strong> aur <strong><code>History</code></strong> bhi ek glance mein dikhao.</li>
+        <li><span class="who chair">Trophy → Awards &amp; Marksheet Data Entry</span> Ab <strong><code>Awards</code></strong> tab kholo! Top 5 podium dikhao. Niche <strong>Marksheet</strong> table mein <code>Day 1</code>, <code>Day 2</code>, <code>Day 3</code> (ya <code>+ New column</code> se <code>Day 4</code>) columns mein live numeric marks enter karke dikhao — ya <strong><code>Import Excel / CSV</code></strong> se offline sheet upload karna batao! <em>Add the live scoreboard score to the total</em> toggle aur <code>Finalise marks</code> lock dikhao.</li>
+        <li><span class="who chair">Nominate Winners &amp; Submit</span> Niche <strong>Winners</strong> section mein Award chuno (<em>Best Delegate, High Commendation, Special Mention, Verbal Mention</em>, ya custom), delegation select karo, Organizer ke liye remark likho, aur <strong><code>Send to organizer for approval</code></strong> dabao.</li>
+        <li><span class="who org">Organizer Approval (Back to Live Floor)</span> Ab wapas <code>/chamber/org</code> par aao: <code>Live floor</code> par golden banner dikhega (<em>"1 committee has sent winners for your approval"</em>). <code>Approve</code> click karke <code>AwardsReview</code> modal kholo — yahan marks + chair remarks verify karke Organizer <strong><code>Approve winners</code></strong> (ya note ke saath <strong><code>Return for changes</code></strong>) karta hai.</li>
+        <li><span class="who org">Full Report &amp; Printable Certificates</span> Approve hote hi 2 final deliverables unlock hote hain: (1) <strong><code>Full report</code></strong> (<code>/chamber/r/[code]/report</code> — Day 1 se Day 4 tak ke saare motions, speeches, remarks, amendments, documents aur per-delegate records, print-ready), aur (2) <strong><code>Certificates</code></strong> (<code>/chamber/r/[code]/certificates</code> — website registration se pre-filled delegate name &amp; school editable fields ke saath one-click <strong>Print / Save as PDF</strong> A4 landscape certificates!).</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<!-- ==================== PART 10 ==================== -->
+<section id="script">
+  <h2>Part 10 · Video Recording Plan (Suggested Shot Order)</h2>
+  <p>Agar aap ek hi flow mein (ya 2–3 cuts mein) video shoot kar rahe ho, toh yeh 10–12 minute ka ideal pacing hai jisse client ko poora product samajh aaye aur video fast-paced lage:</p>
+
+  <div class="card">
+    <div class="phase"><div><div class="ph">01 · Intro + Setup</div><div class="days">~2 min · Part 1</div></div><div>
+      <ul><li><code>/chamber/org</code> kholo → <code>Conference</code> tab (Import from website, Upload CSV, Still to do filters, Auto allot, Create rooms, Codes sheet) → briefly <code>Set up</code> wizard dikhao.</li></ul>
+      <div class="done">Client takeaway: "Mere poore conference ka Excel aur website data 2 minute mein live rooms aur codes mein convert ho gaya."</div>
+    </div></div>
+
+    <div class="phase"><div><div class="ph">02 · Organizer Desk</div><div class="days">~2 min · Parts 2–3</div></div><div>
+      <ul><li><code>Committees</code> tab → <code>Live floor</code> (Delhi / Indore filter, In session vs All rooms, Refresh, 6 KPIs, Broadcast "Lunch break in 10 minutes") → ek room par <code>Monitor</code> kholkar Delegates filters (<code>Active now</code>, <code>Not spoken</code>), <code>Listen in</code> mic aur <code>Organizer desk</code> chat dikhao.</li></ul>
+      <div class="done">Client takeaway: "Secretariat bina kamre mein jaaye har committee ko live monitor, message aur sun sakta hai."</div>
+    </div></div>
+
+    <div class="phase"><div><div class="ph">03 · Chair &amp; Co-Chair</div><div class="days">~1.5 min · Part 4</div></div><div>
+      <ul><li><code>/chamber/join</code> par Session Code + Chair Code dalkar <code>Moderator</code> aur ek dusre tab mein <code>Commenter</code> join dikhao → Setup quick glance → Roll Call (QR + <code>P / PV / A</code> + Quorum counters → <code>Begin session</code>).</li></ul>
+      <div class="done">Client takeaway: "Chair aur Co-Chair ka role clear split hai — koi password leak nahi, koi manual quorum math nahi."</div>
+    </div></div>
+
+    <div class="phase"><div><div class="ph">04 · Floor &amp; Motions</div><div class="days">~2.5 min · Parts 5–6</div></div><div>
+      <ul><li>GSL queue drag-drop, timer, <code>Add time</code>, <code>Yield</code>, <code>Reply</code>, <code>Remark</code> → Commenter view par live quality ratings &amp; <code>Take the gavel</code> → <code>Motions</code> modal (Mod Caucus + Unmod + COTW auto-rank, Accept, Extend, End caucus).</li></ul>
+      <div class="done">Client takeaway: "Poora MUN procedure — GSL, Yields, RTR, Caucuses aur Co-Chair marking — ek hi clean screen par chalta hai."</div>
+    </div></div>
+
+    <div class="phase"><div><div class="ph">05 · Docs, Votes &amp; Tools</div><div class="days">~2.5 min · Parts 7–8</div></div><div>
+      <ul><li><code>Documents</code> (DR submit → 3-stage Intro timers → Amendments + Final Draft) → <code>VoteView</code> (Threshold/Veto/Devices rules → Roll-call carousel &amp; Device vote → Rights → Result card) → quick tour of <code>QR</code>, <code>Chat</code>, <code>Room Mic</code>, <code>Settings (Points +5/+10 &amp; People)</code>, <code>Power off</code>.</li></ul>
+      <div class="done">Client takeaway: "Draft Resolutions, Amendments aur P5 Veto/Device voting tak sab automated aur tamper-proof hai."</div>
+    </div></div>
+
+    <div class="phase"><div><div class="ph">06 · Day 1→4 &amp; Finale</div><div class="days">~2 min · Part 9</div></div><div>
+      <ul><li><code>Day 1 → Day 4</code> switcher → Trophy <code>Scoreboard</code> (<code>Ranking</code>, <code>Records</code>, <code>Awards</code> Marksheet + Excel import + Nominate Winners → Send to organizer) → Organizer <code>Approve winners</code> → <strong>Full Report</strong> &amp; <strong>A4 PDF Certificates</strong>!</li></ul>
+      <div class="done">Client takeaway: "Day 1 ke roll call se lekar aakhri din ke printed certificate tak ek bhi spreadsheet manually jodni nahi padti."</div>
+    </div></div>
+  </div>
+
+  <div class="callout good">
+    <strong>Recording Pro Tip:</strong> Video shuru karne se pehle ek test room mein pehle se 8–10 delegates marked Present, 2–3 speeches logged, 1 Working Paper, 1 Draft Resolution (<code>Introduced</code>) aur 1–2 Motions ready rakhna — taaki demo ke waqt screen bhara hua aur real lage aur aapko har cheez zero se type na karni pade!
+  </div>
+</section>
+</main>
+</div>
+
+<script>
+(function(){
+  var btn = document.getElementById('themeBtn');
+  var expandBtn = document.getElementById('expandBtn');
+  var resetBtn = document.getElementById('resetShotsBtn');
+  var progressEl = document.getElementById('shotProgress');
+  var root = document.documentElement;
+
+  // Theme toggle (same behavior as agent-loop-plan.html)
+  try {
+    var saved = localStorage.getItem('chamber-guide-theme');
+    if (saved) root.setAttribute('data-theme', saved);
+  } catch (e) {}
+  btn.addEventListener('click', function(){
+    var cur = root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var next = cur === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('chamber-guide-theme', next); } catch (e) {}
+  });
+
+  // Expand / collapse all scene cards
+  var allOpen = false;
+  expandBtn.addEventListener('click', function(){
+    allOpen = !allOpen;
+    document.querySelectorAll('details.flow').forEach(function(d){ d.open = allOpen; });
+    expandBtn.textContent = allOpen ? 'Collapse all' : 'Expand all';
+  });
+
+  // Shot checklist persistence
+  var STORE_KEY = 'chamber-guide-shots-v1';
+  var savedShots = {};
+  try { savedShots = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (e) { savedShots = {}; }
+
+  var flows = Array.prototype.slice.call(document.querySelectorAll('details.flow[data-shot]'));
+  function updateProgress(){
+    var done = 0;
+    flows.forEach(function(f){
+      var cb = f.querySelector('.shot-check input');
+      if (cb && cb.checked) done++;
+    });
+    progressEl.textContent = done + ' / ' + flows.length + ' scenes ticked';
+  }
+
+  flows.forEach(function(f){
+    var id = f.getAttribute('data-shot');
+    var cb = f.querySelector('.shot-check input');
+    var lbl = f.querySelector('.shot-check');
+    if (!cb) return;
+    // Prevent clicking checkbox from toggling <details>
+    lbl.addEventListener('click', function(e){ e.stopPropagation(); });
+    if (savedShots[id]) {
+      cb.checked = true;
+      f.classList.add('shot-done');
+    }
+    cb.addEventListener('change', function(){
+      savedShots[id] = cb.checked;
+      f.classList.toggle('shot-done', cb.checked);
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(savedShots)); } catch (e) {}
+      updateProgress();
+    });
+  });
+  updateProgress();
+
+  resetBtn.addEventListener('click', function(){
+    savedShots = {};
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    flows.forEach(function(f){
+      var cb = f.querySelector('.shot-check input');
+      if (cb) cb.checked = false;
+      f.classList.remove('shot-done');
+    });
+    updateProgress();
+  });
+})();
+</script>
+</body>
+</html>

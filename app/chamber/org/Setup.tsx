@@ -10,10 +10,15 @@ import { readSheet } from "../_lib/sheet";
 import { ALLOT_TEMPLATE, mapAllotment, type AllotCommittee } from "../_lib/allot";
 import { copyCode, shareEbCodes } from "./share";
 
+interface EbMember {
+  key: string;
+  role: string;
+  name: string;
+}
 interface Row extends AllotCommittee {
   key: string;
-  /** Executive Board as typed (comma separated) */
-  eb: string;
+  /** Executive Board: one entry per member, with their position */
+  eb: EbMember[];
   open?: boolean;
 }
 interface Created {
@@ -25,8 +30,12 @@ interface Created {
 
 const QUICK = ["UNSC", "UNGA", "DISEC", "UNHRC", "WHO", "ECOSOC", "UNEP", "UNICEF", "CSW", "AIPPM", "Lok Sabha", "IPC"];
 let n = 0;
-const blank = (short = ""): Row => ({ key: `r${++n}`, short, topic: "", chairs: [], eb: "", seats: [] });
-const ebList = (t: string) => t.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+const blank = (short = ""): Row => ({ key: `r${++n}`, short, topic: "", chairs: [], eb: [], seats: [] });
+const EB_ROLES = ["Chairperson", "Co-Chairperson", "Vice-Chairperson", "Rapporteur", "Director"];
+const member = (role = "", name = ""): EbMember => ({ key: `m${++n}`, role, name });
+/** sheet chairs come as bare names: keep them, the organizer picks the positions */
+const fromNames = (names: string[]) => names.slice(0, 12).map((x) => member("", x));
+const ebPayload = (eb: EbMember[]) => eb.filter((m) => m.name.trim()).slice(0, 12).map((m) => ({ name: m.name.trim(), ...(m.role ? { role: m.role } : {}) }));
 const sameCommittee = (a: string, b: string) => {
   const pa = findCommittee(a)?.short ?? a.trim().toLowerCase();
   const pb = findCommittee(b)?.short ?? b.trim().toLowerCase();
@@ -74,8 +83,8 @@ export function SetupWizard({
           if (hit) {
             hit.seats = c.seats;
             if (c.topic && !hit.topic) hit.topic = c.topic;
-            if (c.chairs.length && !hit.eb.trim()) hit.eb = c.chairs.join(", ");
-          } else out.push({ ...blank(c.short), topic: c.topic, eb: c.chairs.join(", "), seats: c.seats });
+            if (c.chairs.length && !hit.eb.some((m) => m.name.trim())) hit.eb = fromNames(c.chairs);
+          } else out.push({ ...blank(c.short), topic: c.topic, eb: fromNames(c.chairs), seats: c.seats });
         }
         return out.length ? out : [blank()];
       });
@@ -100,7 +109,7 @@ export function SetupWizard({
     try {
       const r = await daisFetch<{ created: Created[]; conferenceId?: string | null }>("/api/dais/org/bulk", {
         method: "POST",
-        json: { event: event.trim(), committees: valid.map((x) => ({ short: x.short.trim(), topic: x.topic.trim(), chairs: ebList(x.eb), seats: x.seats })) },
+        json: { event: event.trim(), committees: valid.map((x) => ({ short: x.short.trim(), topic: x.topic.trim(), chairs: ebPayload(x.eb), seats: x.seats })) },
       });
       setCreated(r.created);
       if (r.conferenceId) {
@@ -211,13 +220,7 @@ export function SetupWizard({
                         <button onClick={() => setRows((rs) => (rs.length > 1 ? rs.filter((x) => x.key !== r.key) : [blank()]))} className="d-tool d-tool-sm !px-2.5 !text-[var(--d-maroon)]" aria-label="Remove committee"><Trash2 size={13} /></button>
                       </div>
                     </div>
-                    <input
-                      className="d-input mt-2 !py-1.5 text-xs"
-                      value={r.eb}
-                      onChange={(e) => patch(r.key, { eb: e.target.value })}
-                      placeholder="Executive Board (chair, co-chair, rapporteur) — comma separated"
-                      aria-label="Executive Board"
-                    />
+                    <EbEditor value={r.eb} onChange={(eb) => patch(r.key, { eb })} committee={r.short.trim() || "this committee"} />
                     {preset && <div className="mt-1 px-1 text-[10px] text-[var(--d-muted)]">{preset.full}</div>}
                     {r.open && (
                       <div className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)]">
@@ -285,6 +288,61 @@ export function SetupWizard({
         </aside>
       </div>
     </section>
+  );
+}
+
+/** Executive Board: pick a position, then type that person's name. */
+function EbEditor({ value, onChange, committee }: { value: EbMember[]; onChange: (eb: EbMember[]) => void; committee: string }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const full = value.length >= 12;
+  const set = (key: string, p: Partial<EbMember>) => onChange(value.map((m) => (m.key === key ? { ...m, ...p } : m)));
+  function add(role: string) {
+    if (full) return;
+    onChange([...value, member(role)]);
+    // put the cursor straight into the new name box
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLInputElement>("li:last-child input")?.focus());
+  }
+  // there is only one Chairperson, so that button goes once it's used
+  const hasChair = value.some((m) => m.role === "Chairperson");
+  return (
+    <div className="mt-2 rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] p-2.5" data-testid="eb-editor">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-[var(--d-muted)]">Executive Board</span>
+        {EB_ROLES.filter((r) => !(hasChair && r === "Chairperson")).map((role) => (
+          <button key={role} type="button" onClick={() => add(role)} disabled={full} className="rounded-full border border-[var(--d-line)] bg-[var(--d-bg)] px-2 py-0.5 text-[11px] font-bold transition hover:border-[var(--d-gold)] disabled:opacity-40" data-testid={`eb-add-${role}`}>
+            + {role}
+          </button>
+        ))}
+      </div>
+      {value.length > 0 && (
+        <div ref={listRef}>
+          <ul className="mt-2 space-y-1.5">
+            {value.map((m) => (
+              <li key={m.key} className="grid grid-cols-[minmax(0,150px)_minmax(0,1fr)_auto] items-center gap-1.5">
+                <select className="d-input !py-1.5 text-xs font-semibold" value={m.role} onChange={(e) => set(m.key, { role: e.target.value })} aria-label="Position">
+                  <option value="">Position…</option>
+                  {EB_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                  {m.role && !EB_ROLES.includes(m.role) && <option value={m.role}>{m.role}</option>}
+                </select>
+                <input
+                  className="d-input !py-1.5 text-xs"
+                  value={m.name}
+                  onChange={(e) => set(m.key, { name: e.target.value })}
+                  onKeyDown={(e) => e.key === "Enter" && m.name.trim() && add("")}
+                  placeholder={m.role ? `${m.role}'s full name` : "Full name"}
+                  aria-label={`${m.role || "Member"} name`}
+                  maxLength={60}
+                />
+                <button type="button" onClick={() => onChange(value.filter((x) => x.key !== m.key))} className="d-tool d-tool-sm !px-2 !text-[var(--d-maroon)]" aria-label={`Remove ${m.name || m.role || "member"}`}>
+                  <Trash2 size={12} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {value.length === 0 && <p className="mt-1.5 text-[11px] text-[var(--d-muted)]">Tap a position above to add who chairs {committee}.</p>}
+    </div>
   );
 }
 

@@ -12,7 +12,7 @@ interface Info {
   code: string;
   phase: string;
   committee: { short: string; full: string; icon: string | null; topic: string };
-  chairs: { id: string; name: string }[];
+  chairs: { id: string; name: string; role?: string }[];
   moderator: string | null;
   counts: { present: number; total: number };
   flags: { name: string; iso: string | null }[];
@@ -255,6 +255,7 @@ function ChairJoin({ info }: { info: Info }) {
         {info.chairs.map((c) => (
           <button key={c.id} onClick={() => { setChairId(c.id); setIsNew(false); }} className={cn("d-chip", !isNew && chairId === c.id && "d-chip-on")}>
             {c.name}
+            {c.role && <span className="text-[10px] font-medium opacity-60">· {c.role}</span>}
             {info.moderator === c.id && <Gavel size={11} className="text-[var(--d-gold)]" />}
           </button>
         ))}

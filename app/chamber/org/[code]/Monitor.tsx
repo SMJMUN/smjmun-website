@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Activity, ArrowLeft, Building2, CalendarDays, Copy, CornerUpRight, Hand, NotebookPen, FileBarChart, FileText, Gavel, ListOrdered, Megaphone, MessageSquare, Mic, Send, Users, Vote as VoteIcon,
+  Activity, ArrowLeft, Building2, CalendarDays, Copy, CornerUpRight, Hand, NotebookPen, FileBarChart, FileText, Gavel, ListOrdered, Megaphone, MessageSquare, Mic, Scale, Send, Users, Vote as VoteIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { migrate } from "@/lib/dais/defaults";
 import { BALLOT_LABEL, fmt, fmtSec, motionLabel, pointText, remaining, scoreboard, seatName, tally, yieldText } from "@/lib/dais/derive";
 import { describeMotion } from "@/lib/dais/engine";
-import type { Ballot, LogEntry, RoomState, Seat, Timer } from "@/lib/dais/types";
+import type { Ballot, Impeachment, LogEntry, RoomState, Seat, Timer } from "@/lib/dais/types";
 import { Brand } from "../../_components/Brand";
 import { CommitteeIcon, Flag, PageLoader, Spinner } from "../../_components/ui";
 import { daisFetch, syncClock, toast, useNow } from "../../_lib/store";
@@ -157,6 +157,7 @@ export function Monitor({ code }: { code: string }) {
           {s.mic.on && (
             <button onClick={() => confirm("Turn the room mic off? The chairs will see it go off.") && void act("mic.off")} className="d-btn d-btn-ghost d-btn-sm w-full"><Mic size={12} /> Turn the room mic off</button>
           )}
+          <Discipline code={code} s={s} onDone={() => void load()} />
           <Messages code={code} s={s} onClearAnnounce={() => void act("announce.clear")} />
           <Feed s={s} />
         </aside>
@@ -567,5 +568,84 @@ function Feed({ s }: { s: RoomState }) {
         </ul>
       )}
     </section>
+  );
+}
+
+// ─── Appeals, impeachment, censure ───────────────────────────────
+// Founder: the Secretariat General sees every appeal (and what the EB did),
+// and decides an impeachment the committee passed, with that history in view.
+
+function Discipline({ code, s, onDone }: { code: string; s: RoomState; onDone: () => void }) {
+  const appeals = [...(s.appeals ?? [])].reverse();
+  const impeach = [...(s.impeach ?? [])].reverse();
+  const censures = [...(s.censures ?? [])].reverse();
+  if (!appeals.length && !impeach.length && !censures.length && !(s.ebChanges ?? []).length) return null;
+  return (
+    <section className="d-deck !p-4" data-testid="mon-discipline">
+      <h3 className="flex items-center gap-2 text-sm font-extrabold"><Scale size={14} className="text-[var(--d-gold-2)]" /> Appeals &amp; impeachment</h3>
+      {impeach.map((im) => <ImpeachCard key={im.id} code={code} s={s} im={im} onDone={onDone} />)}
+      {appeals.length > 0 && (
+        <ul className="mt-3 space-y-1.5 text-xs">
+          {appeals.map((a) => (
+            <li key={a.id} className={cn("rounded-xl px-3 py-2", a.response ? "bg-[var(--d-bg-2)]" : "bg-[var(--d-maroon-soft)]")} data-testid="mon-appeal">
+              <b>{seatName(s, a.seat)}</b> · {a.kind === "plea" ? "Plea to follow up" : "Appeal"} · Day {a.day}, {time(a.at)}
+              <div>“{a.text}”</div>
+              <div className="text-[var(--d-muted)]">{a.response ? `EB action: ${a.response}` : "The EB has not answered yet"}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {censures.length > 0 && (
+        <ul className="mt-3 space-y-1.5 text-xs">
+          {censures.map((c) => (
+            <li key={c.id} className="rounded-xl bg-[var(--d-bg-2)] px-3 py-2">
+              <b>Censure: {seatName(s, c.seat)}</b> · {c.status}{c.how === "motion" ? " (motion)" : " (EB)"}
+              <div>“{c.reason}”</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(s.ebChanges ?? []).map((c, i) => (
+        <div key={i} className="mt-2 text-xs"><b>EB change</b> Day {c.day}: {c.from} → {c.to}</div>
+      ))}
+    </section>
+  );
+}
+
+function ImpeachCard({ code, s, im, onDone }: { code: string; s: RoomState; im: Impeachment; onDone: () => void }) {
+  const [newName, setNewName] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function decide(accept: boolean) {
+    setBusy(true);
+    try {
+      await daisFetch(`/api/dais/org/rooms/${code}/action`, { method: "POST", json: { type: "impeach.decide", id: im.id, accept, newName: newName.trim(), note: note.trim() } });
+      toast(accept ? `${im.chairName} replaced by ${newName.trim()}` : "Impeachment declined");
+      onDone();
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className={cn("mt-3 rounded-xl border p-3 text-xs", im.status === "sent" ? "border-[var(--d-maroon)] bg-[var(--d-maroon-soft)]" : "border-[var(--d-line)]")} data-testid="mon-impeach">
+      <div className="text-sm font-extrabold">Impeach {im.chairName}</div>
+      <div className="text-[var(--d-muted)]">Raised by {im.by ? seatName(s, im.by) : "the floor"}, Day {im.day} · {im.status}</div>
+      <p className="mt-1">“{im.reason}”</p>
+      {im.vote && <div className="mt-1">Committee vote: {im.vote.yes} for, {im.vote.no} against, {im.vote.abs} abstain (needed {im.vote.needed})</div>}
+      {im.decision && <div className="mt-1 font-semibold">{im.decision.by}: {im.status === "accepted" ? `accepted, new member ${im.decision.newName}` : "declined"}{im.decision.note ? ` · ${im.decision.note}` : ""}</div>}
+      {im.status === "sent" && (
+        <div className="mt-2 space-y-1.5">
+          <div className="font-bold">Appeal history and what the EB did is listed below. Your decision:</div>
+          <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={60} placeholder="New member of the EB (if you accept)" className="d-input !py-1.5 text-xs" aria-label="New member" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Note (optional)" className="d-input !py-1.5 text-xs" aria-label="Note" />
+          <div className="flex gap-1.5">
+            <button disabled={busy || newName.trim().length < 2} onClick={() => void decide(true)} className="d-btn d-btn-maroon d-btn-sm flex-1" data-testid="impeach-accept">Accept</button>
+            <button disabled={busy} onClick={() => void decide(false)} className="d-btn d-btn-ghost d-btn-sm flex-1" data-testid="impeach-decline">Decline</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

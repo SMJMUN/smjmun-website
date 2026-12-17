@@ -4,8 +4,8 @@
  */
 import { apply, EngineError, type Action } from "../lib/dais/engine";
 import { newRoomState } from "../lib/dais/defaults";
-import { pendingSources, remaining } from "../lib/dais/derive";
-import { delegateRecord, liveSummary } from "../lib/dais/report";
+import { appealsLeft, censureOf, pendingSources, presentSeats, remaining } from "../lib/dais/derive";
+import { committeeReport, delegateRecord, floorRows, liveSummary } from "../lib/dais/report";
 import type { Actor, RoomState } from "../lib/dais/types";
 
 let now = 5_000_000;
@@ -295,6 +295,82 @@ ok(s.settings.points.ask === true && newRoomState().settings.points.pointMarks =
   ok(sum.drs.length === 2 && sum.drs.every((d) => !d.debating), "SG summary lists approved DRs");
   act({ type: "intro.open", doc: "dr1" });
   ok(liveSummary(s, now).drs.find((d) => d.id === "dr1")?.debating === true, "SG summary: debate on DR 1 started");
+}
+
+// ── Step 5: appeals, plea to follow up, impeachment, censure ──
+{
+  const ind: Actor = { kind: "delegate", member: "d1", seat: sid("India") };
+  if (s.intro) act({ type: "intro.close" });
+  act({ type: "att.all", v: "PV" });
+  // appeals: no vote, 2 a day per delegate (appeals + pleas together)
+  act({ type: "appeal.raise", id: "ap1", text: "The chair skipped our placard twice" }, ind);
+  ok(s.appeals.length === 1 && s.appeals[0].seat === sid("India") && s.appeals[0].kind === "appeal", "delegate raises an appeal (no vote)");
+  expectFail({ type: "appeal.respond", id: "ap1", response: "x" }, "delegate cannot answer an appeal", ind);
+  act({ type: "appeal.respond", id: "ap1", response: "Spoke to the co-chair, India is next on the list" });
+  ok(s.appeals[0].response.startsWith("Spoke") && s.appeals[0].respondedBy === "c1", "EB records what action it took");
+  expectFail({ type: "appeal.raise", text: "Again", parent: "nope" }, "plea needs an earlier appeal", ind);
+  act({ type: "appeal.raise", id: "ap2", text: "Still skipped", parent: "ap1" }, ind);
+  ok(s.appeals[1].kind === "plea" && s.appeals[1].parent === "ap1", "plea to follow up links the earlier appeal");
+  ok(appealsLeft(s, sid("India")) === 0, "India has used both appeals today");
+  expectFail({ type: "appeal.raise", text: "Third one" }, "third appeal in a day is refused", ind);
+  act({ type: "appeal.raise", id: "ap3", seat: sid("Japan"), text: "Noise from the back" });
+  expectFail({ type: "appeal.raise", seat: sid("Japan"), text: "Plea on India's", parent: "ap1" }, "plea must follow up your own appeal");
+  ok(liveSummary(s, now).appeals.length === 3 && liveSummary(s, now).appeals[0].text.includes("placard"), "SG summary has every appeal with the text");
+
+  // impeachment: 2/3 of the committee, then the SG decides
+  act({ type: "impeach.raise", id: "im1", chair: "c1", reason: "Ignores appeals" }, ind);
+  ok(s.impeach[0].status === "raised" && s.impeach[0].by === sid("India") && s.impeach[0].chairName === "Aarush", "delegate raises an impeachment");
+  expectFail({ type: "impeach.raise", chair: "c1", reason: "Again please" }, "only one open impeachment per member", ind);
+  expectFail({ type: "impeach.decide", id: "im1", accept: true, newName: "X" }, "impeachment must pass the committee first", { kind: "system" });
+  act({ type: "impeach.record", id: "im1", yes: 2, no: 2, abs: 0 });
+  ok(s.impeach[0].status === "failed" && s.impeach[0].vote?.needed === 3, `2 of 4 is short of 2/3 (needs 3): ${JSON.stringify(s.impeach[0])} present ${presentSeats(s).length}`);
+  act({ type: "impeach.raise", id: "im2", chair: "c1", by: sid("Japan"), reason: "Unfair to small delegations" });
+  act({ type: "impeach.record", id: "im2", yes: 3, no: 1, abs: 0 });
+  ok(s.impeach[1].status === "sent", "3 of 4 passes: sent to the Secretariat General");
+  ok(liveSummary(s, now).impeach.some((x) => x.id === "im2" && x.status === "sent"), "SG summary shows the impeachment");
+  // a remark by the old chair before the change keeps the old name
+  act({ type: "remark.add", seat: sid("Bhutan"), text: "Good point", ctx: "Remark" });
+  tick(5);
+  expectFail({ type: "impeach.decide", id: "im2", accept: true, newName: "Riya" }, "chair cannot decide their own impeachment");
+  act({ type: "impeach.decide", id: "im2", accept: true, newName: "Riya", note: "Replaced after review", by: "SG" }, { kind: "system" });
+  ok(s.impeach[1].status === "accepted" && s.chairs[0].name === "Riya" && s.ebChanges[0]?.from === "Aarush" && s.ebChanges[0].to === "Riya", "SG accepts: chair renamed, old → new kept");
+  const rep = committeeReport(s);
+  ok(rep.ebChanges.length === 1 && rep.appeals.length === 3 && rep.impeach.length === 2, "report keeps EB change, appeals and impeachments");
+  ok(floorRows(s, sid("Bhutan")).some((r) => r.remarks.some((m) => m.by === "Aarush")), "old remark still credited to the old chair");
+  ok(floorRows(s, sid("India")).some((r) => r.what.includes("Appeal")), "delegate record lists the appeal");
+
+  // censure by the EB: reason + whom + how long
+  expectFail({ type: "censure.raise", seat: sid("Argentina"), reason: "Abuse", how: "eb" }, "delegate cannot censure", ind);
+  expectFail({ type: "censure.raise", seat: sid("Argentina"), reason: "", how: "eb" }, "EB censure needs a reason");
+  act({ type: "q.add", list: "gsl", seat: sid("Argentina") });
+  act({ type: "censure.raise", id: "cs1", seat: sid("Argentina"), reason: "Abusive language", how: "eb", until: s.day });
+  ok(censureOf(s, sid("Argentina"))?.id === "cs1" && !presentSeats(s).some((x) => x.id === sid("Argentina")), "censured delegation is off the floor");
+  ok(!s.gsl.queue.includes(sid("Argentina")), "censured delegation leaves the speakers' list");
+  expectFail({ type: "q.add", list: "gsl", seat: sid("Argentina") }, "censured delegation cannot be added to a list");
+  act({ type: "member.add", id: "d4", member: { kind: "delegate", name: "Arg", seat: sid("Argentina") } }, { kind: "system" });
+  if (s.members.d4 && s.members.d4.status !== "in") act({ type: "member.approve", id: "d4" });
+  const arg: Actor = { kind: "delegate", member: "d4", seat: sid("Argentina") };
+  expectFail({ type: "amend.raise", amend: { id: "amx", doc: "dr1", by: sid("Argentina"), clause: "1", op: "add", unit: "word", to: "x" } }, "censured delegate is blocked", arg);
+  act({ type: "appeal.raise", id: "ap4", text: "We apologise, please lift it" }, arg);
+  ok(s.appeals.some((a) => a.id === "ap4"), "censured delegate can still appeal");
+  act({ type: "day.set", day: s.day + 1 });
+  ok(!censureOf(s, sid("Argentina")), "censure for the rest of the day ends the next day");
+  act({ type: "day.set", day: s.day - 1 });
+  act({ type: "censure.lift", id: "cs1" });
+  ok(!censureOf(s, sid("Argentina")) && s.censures[0].status === "lifted", "EB lifts a censure; record is kept");
+
+  // censure by motion: 2/3 of the others, EB can overrule
+  act({ type: "censure.raise", id: "cs2", seat: sid("Japan"), reason: "Disrupts the committee", how: "motion", by: sid("Bhutan") });
+  ok(s.censures[1].status === "voting" && !censureOf(s, sid("Japan")), "motion to censure waits for a vote");
+  act({ type: "censure.record", id: "cs2", yes: 2, no: 1, abs: 0 });
+  ok(s.censures[1].status === "passed" && s.censures[1].vote?.needed === 2, "2/3 of the others (needs 2 of 3) passes");
+  act({ type: "censure.decide", id: "cs2", confirm: false });
+  ok(s.censures[1].status === "overruled" && !censureOf(s, sid("Japan")), "EB overrules the committee's censure");
+  act({ type: "censure.raise", id: "cs3", seat: sid("Japan"), reason: "Disrupts again", how: "motion", by: sid("Bhutan") });
+  act({ type: "censure.record", id: "cs3", yes: 3, no: 0, abs: 0 });
+  act({ type: "censure.decide", id: "cs3", confirm: true, until: "lift" });
+  ok(censureOf(s, sid("Japan"))?.until === null, "EB upholds: censured until lifted");
+  ok(floorRows(s, sid("Japan")).some((r) => r.what.startsWith("Censured")), "censure is in the delegate's record");
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

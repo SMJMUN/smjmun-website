@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ClipboardCheck, ExternalLink, FileText, Gavel, Hourglass, LogOut, MessageCircle, Paperclip, Radio, ShieldAlert, Vote } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { counts, currentList, motionLabel, seatName, tally } from "@/lib/dais/derive";
+import { censureOf, counts, currentList, motionLabel, seatName, tally } from "@/lib/dais/derive";
 import { nextBallotIdx } from "@/lib/dais/engine";
 import type { Att, Ballot } from "@/lib/dais/types";
 import { CommitteeIcon, Flag } from "../ui";
@@ -18,6 +18,7 @@ import { BallotButtons } from "../console/VoteView";
 import { AmendmentsView } from "../console/Amendments";
 import { AnnounceBanner } from "../Announce";
 import { OnAirBadge } from "../console/RoomMic";
+import { CensuredScreen, DelegateRights } from "../console/Discipline";
 
 type Tab = "floor" | "status" | "docs" | "chat";
 
@@ -31,6 +32,7 @@ export function DelegateApp() {
   const me = isDelegate ? state.seats.find((x) => x.id === actor.seat) : null;
   const member = state.members[actor.kind === "system" ? "" : actor.member];
   const mustVote = useMustVote();
+  const censure = isDelegate ? censureOf(state, actor.seat) : null;
 
   if (member?.status === "waiting") {
     return (
@@ -76,10 +78,10 @@ export function DelegateApp() {
       </header>
       <AnnounceBanner />
       <main className="d-scroll min-h-0 flex-1 overflow-y-auto">
-        {mustVote ? <DeviceVote /> : tab === "floor" ? <Floor /> : tab === "status" ? <MyStatus /> : tab === "docs" ? <Docs /> : <div className="h-full bg-[var(--d-paper)]"><ChatBody embedded unreadApi={unread} /></div>}
+        {censure ? <div className="p-5"><CensuredScreen c={censure} /><DelegateRights /></div> : mustVote ? <DeviceVote /> : tab === "floor" ? <Floor /> : tab === "status" ? <MyStatus /> : tab === "docs" ? <Docs /> : <div className="h-full bg-[var(--d-paper)]"><ChatBody embedded unreadApi={unread} /></div>}
       </main>
       {state.phase === "ended" && <div className="bg-[var(--d-ink)] py-2 text-center text-xs text-white">This session has ended. Thank you, delegates!</div>}
-      <nav className="grid border-t border-[var(--d-line)] bg-[var(--d-paper)] pb-[env(safe-area-inset-bottom)]" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+      {!censure && <nav className="grid border-t border-[var(--d-line)] bg-[var(--d-paper)] pb-[env(safe-area-inset-bottom)]" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
         {tabs.map(([k, Icon, label, badge]) => (
           <button key={k} onClick={() => setTab(k)} className={cn("relative flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-bold", tab === k && !mustVote ? "text-[var(--d-maroon)]" : "text-[var(--d-muted)]")}>
             <Icon size={18} />
@@ -87,7 +89,7 @@ export function DelegateApp() {
             {!!badge && <span className="absolute right-[28%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--d-maroon)] px-1 text-[9px] text-white">{badge}</span>}
           </button>
         ))}
-      </nav>
+      </nav>}
     </div>
   );
 }
@@ -332,6 +334,7 @@ function MyStatus() {
       </div>
       {!can && <p className="mt-3 text-xs text-[var(--d-muted)]">The chairs record roll call from the Executive Board.</p>}
       {cur === "PV" && <p className="mt-3 text-xs text-[var(--d-muted)]">Present and voting delegations cannot abstain on substantive votes.</p>}
+      <DelegateRights />
     </div>
   );
 }

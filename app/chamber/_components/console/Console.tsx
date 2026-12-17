@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleHelp, ClipboardCheck, FileText, Gavel, Hand, MessageCircle, PanelLeftOpen, QrCode, Settings as Cog, Trophy, Power, Eye } from "lucide-react";
+import { CircleHelp, ClipboardCheck, FileText, Gavel, Hand, MessageCircle, PanelLeftOpen, QrCode, Settings as Cog, Trophy, Power, Eye, Scale } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconBtn } from "../ui";
 import { useIsModerator, useR } from "../ctx";
@@ -24,9 +24,10 @@ import { MicButton, MicRequestBanner, MicSync } from "./RoomMic";
 import { OverdueSources, PointsModal } from "./Points";
 import { RemarkModal, SpeechMarksCard } from "./FloorRemarks";
 import { pendingSources } from "@/lib/dais/derive";
+import { AppealPopup, DisciplineModal, disciplineBadge } from "./Discipline";
 import { useNow } from "../../_lib/store";
 
-type Modal = null | "motions" | "points" | "docs" | "settings" | "score" | "code" | "chat" | "tutorial";
+type Modal = null | "motions" | "points" | "appeals" | "docs" | "settings" | "score" | "code" | "chat" | "tutorial";
 
 /** Per-browser UI preference. The console only renders client-side (after the room loads), so reading storage on init is safe. */
 function useStored(key: string, initial: number) {
@@ -151,6 +152,9 @@ export function Console() {
               {actor.kind === "chair" && (
                 <Tab onClick={() => setModal("points")} icon={<Hand size={14} />} badge={owed.length || undefined}>Points</Tab>
               )}
+              {actor.kind === "chair" && (
+                <Tab onClick={() => setModal("appeals")} icon={<Scale size={14} />} badge={disciplineBadge(state) || undefined}>Appeals</Tab>
+              )}
               <Tab onClick={() => setModal("docs")} icon={<FileText size={14} />} badge={pendingDocs || undefined}>{t("documents")}</Tab>
             </nav>
           </div>
@@ -209,6 +213,8 @@ export function Console() {
       <PointsModal open={modal === "points"} onClose={close} />
       <RemarkModal />
       {modal === null && <OverdueSources />}
+      <DisciplineModal open={modal === "appeals"} onClose={close} />
+      {modal === null && <AppealPopup />}
       <DocumentsModal open={modal === "docs"} onClose={close} />
       <SettingsModal open={modal === "settings"} onClose={close} initial={waiting ? "people" : "access"} />
       <ScoreboardModal open={modal === "score"} onClose={close} />
@@ -221,7 +227,7 @@ export function Console() {
 
 function Tab({ children, onClick, active, icon, badge }: { children: React.ReactNode; onClick: () => void; active?: boolean; icon: React.ReactNode; badge?: number }) {
   return (
-    <button onClick={onClick} aria-label={typeof children === "string" ? children : undefined} className={cn("relative flex h-8 items-center gap-1.5 rounded-[0.7rem] px-2.5 text-[12px] font-bold transition sm:px-3.5", active ? "bg-[var(--d-ink)] text-white" : "text-[var(--d-ink)] hover:bg-[var(--d-paper)]")}>
+    <button onClick={onClick} aria-label={typeof children === "string" ? children : undefined} className={cn("relative flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[0.7rem] px-2.5 text-[12px] font-bold transition sm:px-3", active ? "bg-[var(--d-ink)] text-white" : "text-[var(--d-ink)] hover:bg-[var(--d-paper)]")}>
       {icon}
       <span className="hidden sm:inline">{children}</span>
       {!!badge && <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--d-maroon)] px-1 text-[9px] text-white">{badge}</span>}

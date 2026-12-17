@@ -3,7 +3,7 @@
 import { memo, useMemo, useState } from "react";
 import { Binoculars, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { byName, counts } from "@/lib/dais/derive";
+import { byName, counts, censureOf } from "@/lib/dais/derive";
 import { uid } from "@/lib/dais/engine";
 import type { Att, Seat } from "@/lib/dais/types";
 import { Flag } from "../ui";
@@ -95,6 +95,7 @@ export function RollCallList({ compact }: { compact?: boolean }) {
         <li key={x.id} className={cn("d-side-row flex items-center gap-2.5", compact ? "px-2 py-1.5" : "px-3 py-2")}>
           <Flag iso={x.iso} name={x.name} size={compact ? 22 : 30} />
           <span className={cn("min-w-0 flex-1 truncate font-semibold", compact ? "text-[12px]" : "text-[15px]")}>{x.name}</span>
+          {censureOf(state, x.id) && <span className="rounded bg-[var(--d-maroon)] px-1 text-[8px] font-bold uppercase text-white" title="Censured: not on the floor">Censured</span>}
           <button
             onClick={() => dispatch({ type: "seat.observer", id: x.id, on: !x.observer })}
             title={x.observer ? "Observer — click to make a full member" : "Make observer"}

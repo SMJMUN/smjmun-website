@@ -44,7 +44,19 @@ export const byName = (a: Seat, b: Seat) => a.name.localeCompare(b.name);
 export const seatMap = (s: RoomState) => new Map(s.seats.map((x) => [x.id, x]));
 
 export function presentSeats(s: RoomState): Seat[] {
-  return s.seats.filter((x) => s.att[x.id] === "P" || s.att[x.id] === "PV").sort(byName);
+  // a censured delegation is out of the committee: not counted, cannot speak or vote
+  return s.seats.filter((x) => (s.att[x.id] === "P" || s.att[x.id] === "PV") && !censureOf(s, x.id)).sort(byName);
+}
+
+/** The censure in force on a delegation right now, if any. */
+export function censureOf(s: RoomState, seat: string) {
+  return (s.censures ?? []).find((c) => c.seat === seat && c.status === "active" && (c.until == null || s.day <= c.until)) ?? null;
+}
+
+export const MAX_APPEALS_PER_DAY = 2;
+/** Appeals and pleas a delegation has left today. */
+export function appealsLeft(s: RoomState, seat: string) {
+  return Math.max(0, MAX_APPEALS_PER_DAY - (s.appeals ?? []).filter((a) => a.seat === seat && a.day === s.day).length);
 }
 /** Delegations that may vote: present, not observers. */
 export function votingSeats(s: RoomState): Seat[] {

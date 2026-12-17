@@ -119,6 +119,10 @@ export function newRoomState(): RoomState {
     groups: [],
     day: 1,
     amends: [],
+    appeals: [],
+    impeach: [],
+    censures: [],
+    ebChanges: [],
     awards: newAwards(),
     announce: null,
     mic: { on: false, by: "", at: 0, req: null },
@@ -163,6 +167,10 @@ export function migrate(s: RoomState): RoomState {
   s.mic ??= { on: false, by: "", at: 0, req: null };
   s.event ??= "";
   s.amends ??= [];
+  s.appeals ??= [];
+  s.impeach ??= [];
+  s.censures ??= [];
+  s.ebChanges ??= [];
   s.awards = { ...newAwards(), ...(s.awards ?? {}) };
   s.announce ??= null;
   return s;

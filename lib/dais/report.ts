@@ -172,7 +172,13 @@ export function delegateRecord(s: RoomState, seatId: string, rows = scoreboard(s
   };
 }
 
-const chairName = (s: RoomState, id: string) => s.chairs.find((c) => c.id === id)?.name ?? (id === "org" ? "Secretariat General" : "Executive Board");
+/** The chair's name at that time: an impeached member keeps their own remarks (nothing is skipped from reports). */
+export function chairNameAt(s: RoomState, id: string | null, at: number) {
+  if (!id) return "Executive Board";
+  const later = (s.ebChanges ?? []).filter((c) => c.chair === id && c.at > at).sort((a, b) => a.at - b.at)[0];
+  if (later) return later.from;
+  return s.chairs.find((c) => c.id === id)?.name ?? (id === "org" ? "Secretariat General" : "Executive Board");
+}
 
 /** A delegate's yields, points and EB remarks (founder review: both sides of a yield are recorded). */
 export function floorRows(s: RoomState, seatId: string): FloorRow[] {
@@ -181,7 +187,7 @@ export function floorRows(s: RoomState, seatId: string): FloorRow[] {
   const remarksOn = (ref: string) =>
     s.log
       .filter((e): e is RemarkE => e.t === "remark" && e.seat === seatId && e.ref === ref)
-      .map((e) => (used.add(e.id), { text: e.text, pts: e.pts, by: chairName(s, e.by) }));
+      .map((e) => (used.add(e.id), { text: e.text, pts: e.pts, by: chairNameAt(s, e.by, e.at) }));
   for (const e of s.log) {
     if (e.t === "yield" && (e.seat === seatId || e.to.includes(seatId))) {
       const mine = e.seat === seatId;
@@ -200,8 +206,21 @@ export function floorRows(s: RoomState, seatId: string): FloorRow[] {
   }
   for (const e of s.log) {
     if (e.t === "remark" && e.seat === seatId && !used.has(e.id)) {
-      out.push({ day: e.day ?? 1, at: e.at, what: e.ctx, remarks: [{ text: e.text, pts: e.pts, by: chairName(s, e.by) }], pts: e.pts });
+      out.push({ day: e.day ?? 1, at: e.at, what: e.ctx, remarks: [{ text: e.text, pts: e.pts, by: chairNameAt(s, e.by, e.at) }], pts: e.pts });
     }
+  }
+  // appeals, impeachments and censures (founder review: records are kept)
+  for (const a of s.appeals ?? []) {
+    if (a.seat !== seatId) continue;
+    out.push({ day: a.day, at: a.at, what: `${a.kind === "plea" ? "Plea to follow up" : "Appeal"}: “${a.text}”${a.response ? ` · EB action: ${a.response}` : " · not answered"}`, remarks: [], pts: 0 });
+  }
+  for (const im of s.impeach ?? []) {
+    if (im.by !== seatId) continue;
+    out.push({ day: im.day, at: im.at, what: `Raised impeachment of ${im.chairName} (${im.status})`, remarks: [], pts: 0 });
+  }
+  for (const c of s.censures ?? []) {
+    if (c.seat === seatId) out.push({ day: c.day, at: c.at, what: `Censured${c.how === "motion" ? ` (motion by ${c.by ? seatName(s, c.by) : "a delegate"})` : " by the Executive Board"}: ${c.reason} · ${c.status}${c.status === "active" ? (c.until == null ? ", until lifted" : `, until end of Day ${c.until}`) : ""}`, remarks: [], pts: 0 });
+    else if (c.by === seatId) out.push({ day: c.day, at: c.at, what: `Moved to censure ${seatName(s, c.seat)} (${c.status})`, remarks: [], pts: 0 });
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -323,6 +342,11 @@ export function committeeReport(s: RoomState) {
     votes,
     delegates,
     silent,
+    // founder: nothing is skipped; an impeached member and their replacement both show
+    ebChanges: s.ebChanges ?? [],
+    appeals: (s.appeals ?? []).map((a) => ({ ...a, name: seatName(s, a.seat), respondedByName: a.respondedBy ? chairNameAt(s, a.respondedBy, a.respondedAt ?? a.at) : null })),
+    impeach: s.impeach ?? [],
+    censures: (s.censures ?? []).map((c) => ({ ...c, name: seatName(s, c.seat) })),
     awards: { table: awardsTable(s, rows), noms: s.awards.noms.map((n) => ({ ...n, name: seatName(s, n.seat) })), status: s.awards.status, note: s.awards.note, cols: s.awards.cols },
   };
 }
@@ -368,6 +392,9 @@ export function liveSummary(s: RoomState, now: number) {
     drs: s.docs
       .filter((d) => d.kind === "dr" && d.status !== "pending" && d.status !== "rejected")
       .map((d) => ({ id: d.id, code: d.code, title: d.title, debating: s.intro?.doc === d.id || s.vote?.doc === d.id || d.status === "introduced" })),
+    // appeals and impeachments: the Secretariat General is told about every one
+    appeals: (s.appeals ?? []).map((a) => ({ id: a.id, seat: seatName(s, a.seat), kind: a.kind, text: a.text, response: a.response, day: a.day })),
+    impeach: (s.impeach ?? []).map((x) => ({ id: x.id, chairName: x.chairName, status: x.status, reason: x.reason })),
     lastAt: Math.max(s.segs[s.segs.length - 1]?.at ?? 0, ...s.log.slice(-1).map((e) => e.at)),
   };
 }

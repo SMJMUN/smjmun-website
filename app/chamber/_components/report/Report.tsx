@@ -64,7 +64,7 @@ export function Report({ state, code, children }: { state: RoomState; code: stri
           <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--d-gold-2)]">SMJMUN · Committee report</div>
           <h1 className="text-2xl font-black leading-tight">{s.committee.full || s.committee.short} {s.committee.full && s.committee.short ? <span className="text-[var(--d-muted)]">({s.committee.short})</span> : null}</h1>
           <div className="mt-0.5 font-semibold">Agenda: {s.committee.topic || "—"}</div>
-          <div className="muted mt-0.5 text-xs">Chairs: {r.chairs.join(", ") || "—"} · Session {code} · {r.phase === "ended" ? "Ended" : "In progress"} · {dt(r.startedAt)}{r.endedAt ? ` → ${dt(r.endedAt)}` : ""}</div>
+          <div className="muted mt-0.5 text-xs">Chairs: {r.chairs.join(", ") || "—"}{r.ebChanges.length > 0 && ` (replaced: ${r.ebChanges.map((c) => `${c.from} → ${c.to}, Day ${c.day}`).join("; ")})`} · Session {code} · {r.phase === "ended" ? "Ended" : "In progress"} · {dt(r.startedAt)}{r.endedAt ? ` → ${dt(r.endedAt)}` : ""}</div>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <span className="hidden h-[60px] w-[60px] shrink-0 overflow-hidden rounded-full sm:block print:block"><img src="/smjmunlogo-6.jpeg" alt="SMJMUN" width={60} height={60} className="h-full w-full scale-[1.85] object-cover" /></span>
@@ -179,6 +179,39 @@ export function Report({ state, code, children }: { state: RoomState; code: stri
           </div>
         ))}
       </section>
+
+      {/* Appeals, impeachment, censure */}
+      {(r.appeals.length > 0 || r.impeach.length > 0 || r.censures.length > 0 || r.ebChanges.length > 0) && (
+        <section>
+          <h2>Appeals, impeachment and censure</h2>
+          {r.ebChanges.length > 0 && (
+            <p className="text-xs"><b>Executive Board changes:</b> {r.ebChanges.map((c) => `Day ${c.day}, ${tm(c.at)}: ${c.from} replaced by ${c.to}`).join("; ")}</p>
+          )}
+          {r.appeals.length > 0 && (
+            <table>
+              <thead><tr><th>Day</th><th>Delegation</th><th>Kind</th><th>What was said</th><th>Action taken by the EB</th></tr></thead>
+              <tbody>
+                {r.appeals.map((a) => (
+                  <tr key={a.id}><td>{a.day}, {tm(a.at)}</td><td>{flag(a.seat)} {a.name}</td><td>{a.kind === "plea" ? "Plea to follow up" : "Appeal"}</td><td>{a.text}</td><td>{a.response ? `${a.response}${a.respondedByName ? ` (${a.respondedByName})` : ""}` : <span className="muted">not answered</span>}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {r.impeach.map((im) => (
+            <p key={im.id} className="mt-2 text-xs">
+              <b>Impeachment of {im.chairName}</b> (Day {im.day}{im.by ? `, raised by ${name(im.by)}` : ""}): {im.reason}.{" "}
+              {im.vote ? `Committee vote ${im.vote.yes}–${im.vote.no}–${im.vote.abs} (needed ${im.vote.needed}). ` : ""}
+              Status: {im.status}{im.decision ? ` · ${im.decision.by}${im.decision.newName ? `, new member ${im.decision.newName}` : ""}${im.decision.note ? `: ${im.decision.note}` : ""}` : ""}
+            </p>
+          ))}
+          {r.censures.map((c) => (
+            <p key={c.id} className="mt-2 text-xs">
+              <b>Censure of {c.name}</b> (Day {c.day}, {c.how === "motion" ? `motion by ${c.by ? name(c.by) : "a delegate"}` : "by the Executive Board"}): {c.reason}.{" "}
+              {c.vote ? `Vote ${c.vote.yes}–${c.vote.no}–${c.vote.abs} (needed ${c.vote.needed}). ` : ""}Status: {c.status}{c.status === "active" ? (c.until == null ? ", until lifted" : `, until the end of Day ${c.until}`) : ""}
+            </p>
+          ))}
+        </section>
+      )}
 
       {/* Delegates */}
       <section className="page">

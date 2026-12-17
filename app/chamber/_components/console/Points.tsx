@@ -183,7 +183,7 @@ function PointsBody({ onClose }: { onClose: () => void }) {
   );
 }
 
-function SeatPick({ value, onPick, options, placeholder, testid }: { value: string | null; onPick: (id: string | null) => void; options: { id: string; name: string; iso: string | null }[]; placeholder: string; testid: string }) {
+export function SeatPick({ value, onPick, options, placeholder, testid }: { value: string | null; onPick: (id: string | null) => void; options: { id: string; name: string; iso: string | null }[]; placeholder: string; testid: string }) {
   const { state } = useR();
   if (value)
     return (

@@ -154,6 +154,64 @@ export interface Amendment {
   decidedAt: number | null;
 }
 
+// ─── Appeals, impeachment, censure (SMJMUN rules) ──────────────────
+
+/** A delegate's complaint to the EB; a plea to follow up repeats an earlier appeal. 2 per delegate per day. */
+export interface Appeal {
+  id: string;
+  seat: string;
+  kind: "appeal" | "plea";
+  /** the appeal a plea follows up */
+  parent: string | null;
+  text: string;
+  /** what the EB did about it */
+  response: string;
+  respondedBy: string | null;
+  respondedAt: number | null;
+  day: number;
+  at: number;
+}
+
+/** Remove a chair: 2/3 of the committee, then the Secretariat General decides. */
+export interface Impeachment {
+  id: string;
+  chair: string;
+  chairName: string;
+  by: string | null;
+  reason: string;
+  status: "raised" | "failed" | "sent" | "accepted" | "declined";
+  vote: { yes: number; no: number; abs: number; needed: number } | null;
+  decision: { by: string; note: string; newName: string; at: number } | null;
+  day: number;
+  at: number;
+}
+
+/** Censure: by the EB (with a reason) or by a motion passed by 2/3, which the EB can overrule. */
+export interface Censure {
+  id: string;
+  seat: string;
+  reason: string;
+  how: "eb" | "motion";
+  by: string | null;
+  status: "voting" | "passed" | "failed" | "active" | "overruled" | "lifted";
+  vote: { yes: number; no: number; abs: number; needed: number } | null;
+  /** censured until the end of this conference day; null = until the EB lifts it */
+  until: number | null;
+  day: number;
+  at: number;
+  endedAt: number | null;
+}
+
+/** Record of an Executive Board change (impeachment accepted). */
+export interface EbChange {
+  chair: string;
+  from: string;
+  to: string;
+  impeach: string | null;
+  at: number;
+  day: number;
+}
+
 // ─── Awards (marks, nominations, founder approval) ─────────────────
 
 export interface AwardNomination {
@@ -363,6 +421,10 @@ export interface RoomState {
   /** conference day the committee is on (1, 2, 3…) */
   day: number;
   amends: Amendment[];
+  appeals: Appeal[];
+  impeach: Impeachment[];
+  censures: Censure[];
+  ebChanges: EbChange[];
   awards: Awards;
   announce: Announcement | null;
   mic: RoomMic;

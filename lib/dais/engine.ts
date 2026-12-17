@@ -5,7 +5,7 @@
  */
 import { findCountry } from "./countries";
 import {
-  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, POINT_NAMES, presentSeats, remaining, repeatMessage, repeatOf, seatName,
+  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, POINT_NAMES, presentSeats, remaining, repeatMessage, repeatOf, seatName, appealsLeft, censureOf, MAX_APPEALS_PER_DAY,
   resetT, startT, vetoHolders, votingSeats,
 } from "./derive";
 import { migrate } from "./defaults";
@@ -62,6 +62,7 @@ function seatOf(s: RoomState, seatId: unknown): Seat {
 }
 
 function requirePresent(s: RoomState, seat: Seat) {
+  if (censureOf(s, seat.id)) fail(`${seat.name} is censured and cannot take part right now.`, "CENSURED");
   const a = s.att[seat.id];
   if (a !== "P" && a !== "PV") fail(`${seat.name} is marked absent. Mark them present in Roll Call first.`, "ABSENT");
 }
@@ -458,6 +459,35 @@ function parseDue(v: unknown, fallbackDay: number): SourceDue {
   return { day: fallbackDay };
 }
 
+// ─── Censure ──────────────────────────────────────────────────────
+
+function tally3(a: Action) {
+  const yes = num(a.yes ?? 0, 0, 400, "In favour");
+  const no = num(a.no ?? 0, 0, 400, "Against");
+  const abs = num(a.abs ?? 0, 0, 400, "Abstentions");
+  if (yes + no + abs === 0) fail("Enter the vote counts.");
+  return { yes, no, abs };
+}
+
+/** null = until the EB lifts it; a number = until the end of that day. */
+function censureUntil(s: RoomState, v: unknown): number | null {
+  if (v == null || v === "lift") return null;
+  return num(v, s.day, s.day + 30, "Censured until day");
+}
+
+/** A censured delegation leaves the floor: off the speakers' lists and the motions it raised stay. */
+function leaveForCensure(s: RoomState, seat: string, now: number) {
+  const lists = [s.gsl, ...(s.floor.k === "mod" || s.floor.k === "tour" ? [s.floor.list] : [])];
+  for (const l of lists) {
+    l.queue = l.queue.filter((x) => x !== seat);
+    if (l.cur?.seat === seat) {
+      logSpeech(s, l.cur, l === s.gsl ? "gsl" : (s.floor.k as "mod"), now);
+      l.cur = null;
+    }
+  }
+  if (s.aside?.seat === seat) s.aside = null;
+}
+
 // ─── Settings ─────────────────────────────────────────────────────
 
 const SETTINGS_SECTIONS = ["access", "sound", "clock", "motions", "docs", "voting", "points"] as const;
@@ -499,10 +529,14 @@ const MODERATOR_ONLY = /^(q\.|sp\.|gsl\.|aside\.|rtr\.|motion\.|caucus\.|clock\.
 export function checkPermission(s: RoomState, a: Action, actor: Actor) {
   if (actor.kind === "system") return;
   if (a.type === "awards.review" && !(actor.kind === "chair" && actor.organizer)) fail("Only the Secretariat General can approve awards.", "FORBIDDEN");
+  if (a.type === "impeach.decide" && !(actor.kind === "chair" && actor.organizer)) fail("Only the Secretariat General decides an impeachment.", "FORBIDDEN");
   if (actor.kind === "advisor") fail("Faculty advisors have a view-only seat.", "FORBIDDEN");
   if (actor.kind === "delegate") {
     const m = s.members[actor.member];
     if (!m || m.status !== "in") fail("Wait for the chair to let you in.", "FORBIDDEN");
+    // appeals and impeachment requests come from any delegate, even a censured one
+    if (a.type === "appeal.raise" || a.type === "impeach.raise") return;
+    if (censureOf(s, actor.seat)) fail("You have been censured. You cannot take part in this committee session.", "CENSURED");
     if (a.type === "att.set") {
       if (!s.settings.access.ownStatus) fail("The chair has turned off self roll call.", "FORBIDDEN");
       if (a.id !== actor.seat) fail("You can only change your own status.", "FORBIDDEN");
@@ -885,6 +919,122 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       if (text) e.note = text;
       if (text && how !== "deduct") s.log.push({ t: "remark", id: nid(s), seat: owner, text, pts: 0, ctx: "Point of Information: source not given", ref: e.id, by: chairOf(actor), at: now, seg: segId(s), day: s.day });
       e.settledAt = now;
+      return;
+    }
+
+    // ── Appeals, impeachment, censure ──────────────────────────────
+    case "appeal.raise": {
+      // a delegate's complaint to the EB (no vote); plea = follow-up to an earlier appeal
+      const seat = actor.kind === "delegate" ? seatOf(s, actor.seat) : seatOf(s, a.seat);
+      if (appealsLeft(s, seat.id) <= 0) fail(`${seat.name} has used both appeals for today (max ${MAX_APPEALS_PER_DAY} a day).`, "APPEAL_LIMIT");
+      const text = str(a.text, 1000, "Appeal");
+      if (text.length < 3) fail("Write what the appeal is about.");
+      let parent: string | null = null;
+      if (a.parent != null) {
+        const p = s.appeals.find((x) => x.id === a.parent && x.seat === seat.id);
+        if (!p) fail("Choose your earlier appeal to follow up.");
+        parent = p!.id;
+      }
+      const aid = typeof a.id === "string" ? id(a.id, "appeal") : nid(s);
+      if (s.appeals.some((x) => x.id === aid)) fail("Duplicate appeal.");
+      s.appeals.push({ id: aid, seat: seat.id, kind: parent ? "plea" : "appeal", parent, text, response: "", respondedBy: null, respondedAt: null, day: s.day, at: now });
+      return;
+    }
+    case "appeal.respond": {
+      if (actor.kind !== "chair" && actor.kind !== "system") fail("Only the Executive Board can answer an appeal.", "FORBIDDEN");
+      const ap = s.appeals.find((x) => x.id === a.id) ?? fail("Appeal not found.");
+      const text = str(a.response, 1000, "Action");
+      if (!text) fail("Write what you did about the appeal.");
+      Object.assign(ap, { response: text, respondedBy: chairOf(actor) || null, respondedAt: now });
+      return;
+    }
+    case "impeach.raise": {
+      const chair = s.chairs.find((c) => c.id === a.chair) ?? fail("Choose the member of the Executive Board.");
+      const by = actor.kind === "delegate" ? actor.seat : a.by == null ? null : seatOf(s, a.by).id;
+      const reason = str(a.reason, 1000, "Reason");
+      if (reason.length < 3) fail("Write why the delegates want the change.");
+      const iid = typeof a.id === "string" ? id(a.id, "impeachment") : nid(s);
+      if (s.impeach.some((x) => x.id === iid)) fail("Duplicate impeachment.");
+      if (s.impeach.some((x) => x.chair === (chair as { id: string }).id && (x.status === "raised" || x.status === "sent"))) fail("An impeachment of this member is already open.");
+      s.impeach.push({ id: iid, chair: (chair as { id: string }).id, chairName: (chair as { name: string }).name, by, reason, status: "raised", vote: null, decision: null, day: s.day, at: now });
+      return;
+    }
+    case "impeach.record": {
+      // the committee's 2/3 vote; if it passes, the request goes to the Secretariat General
+      const im = s.impeach.find((x) => x.id === a.id) ?? fail("Impeachment not found.");
+      if (im.status !== "raised") fail("That impeachment has already been voted on.");
+      const v = tally3(a);
+      // 2/3 of the delegations present (or of the votes, if roll call was not taken today)
+      const needed = Math.ceil(((presentSeats(s).length || v.yes + v.no + v.abs) * 2) / 3);
+      im.vote = { ...v, needed };
+      im.status = v.yes >= needed && v.yes > 0 ? "sent" : "failed";
+      return;
+    }
+    case "impeach.decide": {
+      const im = s.impeach.find((x) => x.id === a.id) ?? fail("Impeachment not found.");
+      if (im.status !== "sent") fail("Only an impeachment the committee passed can be decided.");
+      const note = optStr(a.note, 500);
+      const by = optStr(a.by, 80) || "Secretariat General";
+      if (a.accept) {
+        const newName = str(a.newName, 60, "New member");
+        if (newName.length < 2) fail("Enter the name of the new member of the Executive Board.");
+        const chair = s.chairs.find((c) => c.id === im.chair);
+        // nothing is skipped from the records: the old name stays in ebChanges and the impeachment
+        if (chair) {
+          s.ebChanges.push({ chair: chair.id, from: chair.name, to: newName, impeach: im.id, at: now, day: s.day });
+          chair.name = newName;
+        }
+        im.status = "accepted";
+        im.decision = { by, note, newName, at: now };
+      } else {
+        im.status = "declined";
+        im.decision = { by, note, newName: "", at: now };
+      }
+      return;
+    }
+    case "censure.raise": {
+      if (actor.kind !== "chair" && actor.kind !== "system") fail("Only the Executive Board records a censure.", "FORBIDDEN");
+      const seat = seatOf(s, a.seat);
+      const reason = str(a.reason, 500, "Reason");
+      if (reason.length < 3) fail("Write why the delegate is censured.");
+      if (censureOf(s, seat.id)) fail(`${seat.name} is already censured.`);
+      const how = a.how === "motion" ? "motion" : "eb";
+      const by = how === "motion" && a.by != null ? seatOf(s, a.by).id : null;
+      if (by === seat.id) fail("A delegate cannot move to censure themselves.");
+      const cid = typeof a.id === "string" ? id(a.id, "censure") : nid(s);
+      if (s.censures.some((x) => x.id === cid)) fail("Duplicate censure.");
+      s.censures.push({ id: cid, seat: seat.id, reason, how, by, status: how === "eb" ? "active" : "voting", vote: null, until: how === "eb" ? censureUntil(s, a.until) : null, day: s.day, at: now, endedAt: null });
+      if (how === "eb") leaveForCensure(s, seat.id, now);
+      return;
+    }
+    case "censure.record": {
+      const c = s.censures.find((x) => x.id === a.id) ?? fail("Censure not found.");
+      if (c.status !== "voting") fail("That censure has already been voted on.");
+      const v = tally3(a);
+      const needed = Math.ceil(((presentSeats(s).filter((x) => x.id !== c.seat).length || v.yes + v.no + v.abs) * 2) / 3);
+      c.vote = { ...v, needed };
+      c.status = v.yes >= needed && v.yes > 0 ? "passed" : "failed";
+      return;
+    }
+    case "censure.decide": {
+      // the EB can still overrule a censure the committee passed
+      const c = s.censures.find((x) => x.id === a.id) ?? fail("Censure not found.");
+      if (c.status !== "passed") fail("Only a censure the committee passed waits for the EB.");
+      if (a.confirm) {
+        c.status = "active";
+        c.until = censureUntil(s, a.until);
+        leaveForCensure(s, c.seat, now);
+      } else {
+        c.status = "overruled";
+        c.endedAt = now;
+      }
+      return;
+    }
+    case "censure.lift": {
+      const c = s.censures.find((x) => x.id === a.id) ?? fail("Censure not found.");
+      if (c.status !== "active") fail("That censure is not in force.");
+      c.status = "lifted";
+      c.endedAt = now;
       return;
     }
 

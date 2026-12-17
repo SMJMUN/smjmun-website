@@ -52,9 +52,9 @@ export default function ReportPage() {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center p-6">
         <div className="d-card max-w-sm p-7 text-center">
-          <p className="font-bold">Only the committee’s chairs and SMJMUN organizers can open this report.</p>
+          <p className="font-bold">Only the committee’s chairs and the SMJMUN Secretariat General can open this report.</p>
           <p className="mt-1 text-xs text-[var(--d-muted)]">{error}</p>
-          <Link href="/chamber/org" className="d-btn d-btn-maroon mt-5">Organizer sign-in</Link>
+          <Link href="/chamber/org" className="d-btn d-btn-maroon mt-5">Secretariat General sign-in</Link>
         </div>
       </div>
     );

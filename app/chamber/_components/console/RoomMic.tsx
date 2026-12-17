@@ -182,7 +182,7 @@ export function MicButton() {
         onClick={() => setAsk(true)}
         className={cn("d-tool d-tool-sm", (here || elsewhere) && "!bg-[var(--d-maroon)] !text-white")}
         aria-label={here ? "Room mic is on air" : "Room mic"}
-        title={here ? "Room mic is on air for organizers" : elsewhere ? `Room mic is on from ${state.mic.by}'s device` : "Share the room's audio with organizers"}
+        title={here ? "Room mic is on air for the Secretariat General" : elsewhere ? `Room mic is on from ${state.mic.by}'s device` : "Share the room's audio with the Secretariat General"}
         data-testid="mic-button"
       >
         {here || elsewhere ? <Radio size={14} /> : <Mic size={14} />}
@@ -193,7 +193,7 @@ export function MicButton() {
         <div className="space-y-3 p-5 text-sm" data-testid="mic-dialog">
           {here ? (
             <>
-              <p>This laptop is sharing the committee room’s audio with the conference organizers.</p>
+              <p>This laptop is sharing the committee room’s audio with the Secretariat General.</p>
               <div className="flex items-center gap-2 rounded-xl bg-[var(--d-bg-2)] p-3 text-xs">
                 <span className="d-onair">On air</span>
                 <span>{st.sent} segment{st.sent === 1 ? "" : "s"} sent</span>
@@ -214,9 +214,9 @@ export function MicButton() {
             </>
           ) : (
             <>
-              <p>Share this committee room’s audio with the <b>conference organizers</b> so they can listen in from the organizer desk.</p>
+              <p>Share this committee room’s audio with the <b>Secretariat General</b> so they can listen in from the Secretariat General desk.</p>
               <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--d-muted)]">
-                <li>Only organizers can listen. Delegates and other committees cannot.</li>
+                <li>Only the Secretariat General can listen. Delegates and other committees cannot.</li>
                 <li>Everyone in the room sees an <b>ON AIR</b> badge on the console and on their devices while it’s on.</li>
                 <li>Audio is not recorded: each few-second piece is deleted after about a minute.</li>
                 <li>Keep this tab open. Closing it or turning the mic off stops sharing at once.</li>
@@ -251,7 +251,7 @@ export function MicRequestBanner() {
   return (
     <div className="relative z-10 flex flex-wrap items-center justify-center gap-2 bg-[var(--d-ink)] px-4 py-2 text-xs text-white" data-testid="mic-request">
       <Radio size={14} className="text-[var(--d-gold)]" />
-      <span>{req.by && req.by !== "Organizer" ? <><b>{req.by}</b> (organizer)</> : <b>An organizer</b>} asked to listen to this committee.</span>
+      <span>{req.by && req.by !== "Secretariat General" ? <><b>{req.by}</b> (Secretariat General)</> : <b>The Secretariat General</b>} asked to listen to this committee.</span>
       <button className="d-btn d-btn-maroon d-btn-sm" onClick={() => void turnOn(code, seat.token, dispatch)} data-testid="mic-accept"><Mic size={12} /> Turn on room mic</button>
       <button className="d-btn d-btn-sm border border-white/20 text-white/80" onClick={() => dispatch({ type: "mic.decline" })}>Not now</button>
     </div>
@@ -262,5 +262,5 @@ export function MicRequestBanner() {
 export function OnAirBadge({ className }: { className?: string }) {
   const { state } = useR();
   if (!state.mic.on) return null;
-  return <span className={cn("d-onair", className)} title="The room’s audio is shared with the conference organizers">On air</span>;
+  return <span className={cn("d-onair", className)} title="The room’s audio is shared with the Secretariat General">On air</span>;
 }

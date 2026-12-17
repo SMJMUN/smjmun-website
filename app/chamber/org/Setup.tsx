@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Copy, Download, FileSpreadsheet, Plus, Trash2, Upload, Users, Wand2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, Copy, Download, FileSpreadsheet, Plus, Share2, Trash2, Upload, Users, Wand2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { COMMITTEES, findCommittee, findCountry } from "@/lib/dais/countries";
 import { CommitteeIcon, Flag, Spinner } from "../_components/ui";
 import { daisFetch, toast } from "../_lib/store";
 import { readSheet } from "../_lib/sheet";
 import { ALLOT_TEMPLATE, mapAllotment, type AllotCommittee } from "../_lib/allot";
+import { copyCode, shareEbCodes } from "./share";
 
 interface Row extends AllotCommittee {
   key: string;
@@ -32,12 +33,21 @@ const sameCommittee = (a: string, b: string) => {
   return pa.toLowerCase() === pb.toLowerCase();
 };
 
-export function SetupWizard({ onDone }: { onDone: () => void }) {
+export function SetupWizard({
+  onDone,
+  onCreatedConference,
+  onOpenConference,
+}: {
+  onDone: () => void;
+  onCreatedConference?: (conferenceId: string, title: string) => void;
+  onOpenConference?: () => void;
+}) {
   const [event, setEvent] = useState("");
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [sheet, setSheet] = useState<{ name: string; rows: number; skipped: { row: number; why: string }[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Created[] | null>(null);
+  const [createdConfId, setCreatedConfId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const valid = rows.filter((r) => r.short.trim());
@@ -88,11 +98,15 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
     if (bad) return toast(`${bad.short} is listed twice.`, "error");
     setBusy(true);
     try {
-      const r = await daisFetch<{ created: Created[] }>("/api/dais/org/bulk", {
+      const r = await daisFetch<{ created: Created[]; conferenceId?: string | null }>("/api/dais/org/bulk", {
         method: "POST",
         json: { event: event.trim(), committees: valid.map((x) => ({ short: x.short.trim(), topic: x.topic.trim(), chairs: ebList(x.eb), seats: x.seats })) },
       });
       setCreated(r.created);
+      if (r.conferenceId) {
+        setCreatedConfId(r.conferenceId);
+        onCreatedConference?.(r.conferenceId, event.trim());
+      }
       toast(`Created ${r.created.length} committees`);
     } catch (e) {
       toast((e as Error).message, "error");
@@ -118,7 +132,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
             <CheckCircle2 className="text-[var(--d-gold-2)]" size={28} />
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight">{created.length} committees are ready</h1>
-              <p className="text-sm text-[var(--d-muted)]">Give each Executive Board its session code and chair code. Chairs join at <b>/chamber</b> → Session code → Chair.</p>
+              <p className="text-sm text-[var(--d-muted)]">Give each Executive Board their session code and chair code. Chairs join at <b>/chamber</b> → Session code → Chair.</p>
             </div>
           </div>
           <ul className="mt-5 divide-y divide-[var(--d-line)] overflow-hidden rounded-2xl border border-[var(--d-line)]">
@@ -127,14 +141,18 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                 <CommitteeIcon icon={findCommittee(c.short)?.icon ?? "un"} size={30} />
                 <span className="min-w-[100px] flex-1 font-extrabold">{c.short}<span className="ml-2 text-xs font-medium text-[var(--d-muted)]">{c.seats} delegations</span></span>
                 <div className="d-tray">
-                  <button onClick={() => { void navigator.clipboard?.writeText(c.code); toast("Session code copied"); }} className="d-tool d-tool-sm !px-2.5 font-mono" data-code={c.code}>{c.code} <Copy size={11} /></button>
-                  <button onClick={() => { void navigator.clipboard?.writeText(c.chairPassword); toast("Chair code copied"); }} className="d-tool d-tool-sm !px-2.5 font-mono" data-chair={c.chairPassword}>EB {c.chairPassword} <Copy size={11} /></button>
+                  <button onClick={() => copyCode(c.code, "session")} className="d-tool d-tool-sm !px-2.5 font-mono" data-code={c.code} title="Session code: delegates and chairs enter this first"><span className="font-sans text-[9px] font-bold uppercase opacity-60">Session</span> {c.code} <Copy size={11} /></button>
+                  <button onClick={() => copyCode(c.chairPassword, "chair")} className="d-tool d-tool-sm !px-2.5 font-mono" data-chair={c.chairPassword} title="Chair code: only for this committee's Executive Board"><span className="font-sans text-[9px] font-bold uppercase opacity-60">Chair</span> {c.chairPassword} <Copy size={11} /></button>
+                  <button onClick={() => void shareEbCodes({ short: c.short, code: c.code, chairPassword: c.chairPassword, event })} className="d-tool d-tool-sm !px-2.5" title="Send both codes to this committee's Executive Board (WhatsApp)" data-testid={`share-${c.short}`}><Share2 size={12} /> Share</button>
                 </div>
               </li>
             ))}
           </ul>
           <div className="mt-5 flex flex-wrap justify-end gap-2">
             <button onClick={exportCodes} className="d-btn d-btn-ghost"><Download size={14} /> Download codes sheet</button>
+            {createdConfId && onOpenConference && (
+              <button onClick={onOpenConference} className="d-btn d-btn-ink" data-testid="setup-open-conference">Open conference</button>
+            )}
             <button onClick={onDone} className="d-btn d-btn-maroon" data-testid="setup-finish">Go to committees</button>
           </div>
         </div>

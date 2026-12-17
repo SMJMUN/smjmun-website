@@ -9,7 +9,7 @@ import { daisFetch, toast } from "../_lib/store";
 import { Overview } from "./Overview";
 import { Committees, type OrgRoom } from "./Committees";
 import { SetupWizard } from "./Setup";
-import { ConferenceTab, getConferenceId } from "./Conference";
+import { ConferenceTab, getConferenceId, setConferenceId } from "./Conference";
 
 type Tab = "conference" | "live" | "committees" | "setup";
 const TABS: { k: Tab; label: string; icon: typeof Activity }[] = [
@@ -20,12 +20,21 @@ const TABS: { k: Tab; label: string; icon: typeof Activity }[] = [
 ];
 
 export default function OrganizerPage() {
-  const [state, setState] = useState<"loading" | "signin" | "forbidden" | "ok">("loading");
+  const [state, setState] = useState<"loading" | "signin" | "forbidden" | "error" | "ok">("loading");
   const [rooms, setRooms] = useState<OrgRoom[]>([]);
   const [email, setEmail] = useState("");
   const [forbiddenMsg, setForbiddenMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
   const [tab, setTabState] = useState<Tab>("live");
+  const [conferenceId, setConferenceIdState] = useState<string | null>(null);
   const [conference, setConference] = useState<string | null>(null);
+
+  const selectConference = useCallback((id: string | null, title?: string) => {
+    setConferenceId(id);
+    setConferenceIdState(id);
+    if (!id) setConference(null);
+    else if (title) setConference(title);
+  }, []);
 
   const setTab = (t: Tab) => {
     setTabState(t);
@@ -37,6 +46,8 @@ export default function OrganizerPage() {
   };
 
   const load = useCallback(async () => {
+    setState("loading");
+    setErrorMsg("");
     try {
       const r = await daisFetch<{ rooms: OrgRoom[]; email: string }>("/api/dais/rooms");
       setRooms(r.rooms);
@@ -48,14 +59,19 @@ export default function OrganizerPage() {
       else if (err.status === 403) {
         setForbiddenMsg(err.message);
         setState("forbidden");
-      } else toast(err.message, "error");
+      } else {
+        setErrorMsg(err.message || "Could not load the Secretariat General desk.");
+        setState("error");
+      }
     }
   }, []);
   useEffect(() => {
     const id = setTimeout(() => {
+      const savedConf = getConferenceId();
+      setConferenceIdState(savedConf);
       const h = location.hash.slice(1) as Tab;
       if (TABS.some((t) => t.k === h)) setTabState(h);
-      else if (!getConferenceId()) setTabState("conference");
+      else if (!savedConf) setTabState("conference");
       void load();
     }, 0);
     return () => clearTimeout(id);
@@ -75,12 +91,12 @@ export default function OrganizerPage() {
       <header className="sticky top-0 z-30 border-b border-[var(--d-line)] bg-[var(--d-bg)]/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
           <Brand />
-          <span className="hidden rounded-full bg-[var(--d-ink)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white sm:inline">Organizer desk</span>
+          <span className="hidden rounded-full bg-[var(--d-ink)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white sm:inline">Secretariat General desk</span>
           {state === "ok" && conference && tab !== "conference" && (
             <button onClick={() => setTab("conference")} className="hidden max-w-[220px] truncate rounded-full border border-[var(--d-line)] px-2.5 py-1 text-[11px] font-bold md:inline" title="Change conference">{conference}</button>
           )}
           {state === "ok" && (
-            <nav className="d-tray order-3 w-full overflow-x-auto sm:order-none sm:ml-auto sm:w-auto" aria-label="Organizer">
+            <nav className="d-tray order-3 w-full overflow-x-auto sm:order-none sm:ml-auto sm:w-auto" aria-label="Secretariat General">
               {TABS.map(({ k, label, icon: I }) => (
                 <button key={k} onClick={() => setTab(k)} data-testid={`tab-${k}`} className={cn("flex h-9 shrink-0 items-center gap-1.5 rounded-[0.7rem] px-3.5 text-[12px] font-bold transition", tab === k ? "bg-[var(--d-ink)] text-white" : "text-[var(--d-ink)] hover:bg-[var(--d-paper)]")}>
                   <I size={14} /> {label}
@@ -104,20 +120,33 @@ export default function OrganizerPage() {
         {state === "signin" && <SignIn onDone={load} />}
         {state === "forbidden" && (
           <div className="d-card mx-auto mt-10 max-w-md p-8 text-center">
-            <h1 className="text-xl font-extrabold">Organizer access needed</h1>
+            <h1 className="text-xl font-extrabold">Secretariat General access needed</h1>
             <p className="mt-2 text-sm text-[var(--d-muted)]">{forbiddenMsg}</p>
             <p className="mt-4 text-sm text-[var(--d-muted)]">Chairs and delegates join with a session code instead.</p>
             <a href="/chamber" className="d-btn d-btn-ink mt-5">Join with a code</a>
           </div>
         )}
+        {state === "error" && (
+          <div className="d-card mx-auto mt-10 max-w-md p-8 text-center">
+            <h1 className="text-xl font-extrabold">Could not load the Secretariat General desk</h1>
+            <p className="mt-2 text-sm text-[var(--d-muted)]">{errorMsg}</p>
+            <button type="button" onClick={() => void load()} className="d-btn d-btn-maroon mt-5">Retry</button>
+          </div>
+        )}
         {state === "ok" && (
           <div className={tab === "conference" ? "" : "hidden"}>
-            <ConferenceTab onChange={setConference} />
+            <ConferenceTab conferenceId={conferenceId} onSelectId={selectConference} onChange={setConference} />
           </div>
         )}
         {state === "ok" && tab === "live" && <Overview onSetup={() => setTab("setup")} />}
         {state === "ok" && tab === "committees" && <Committees rooms={rooms} reload={load} onSetup={() => setTab("setup")} />}
-        {state === "ok" && tab === "setup" && <SetupWizard onDone={() => { void load(); setTab("committees"); }} />}
+        {state === "ok" && tab === "setup" && (
+          <SetupWizard
+            onCreatedConference={(id, title) => selectConference(id, title)}
+            onOpenConference={() => { void load(); setTab("conference"); }}
+            onDone={() => { void load(); setTab("committees"); }}
+          />
+        )}
       </main>
     </div>
   );
@@ -156,8 +185,8 @@ function SignIn({ onDone }: { onDone: () => void }) {
   }
   return (
     <div className="d-card mx-auto mt-8 max-w-md p-7">
-      <h1 className="text-2xl font-extrabold tracking-tight">Organizer sign-in</h1>
-      <p className="mt-1 text-sm text-[var(--d-muted)]">Use your SMJ Live Command account (organizers, committee heads and chairpersons).</p>
+      <h1 className="text-2xl font-extrabold tracking-tight">Secretariat General sign-in</h1>
+      <p className="mt-1 text-sm text-[var(--d-muted)]">Use your SMJ Live Command account (Secretariat, committee heads and chairpersons).</p>
       {step === "email" ? (
         <form onSubmit={request} className="mt-5 space-y-3">
           <label className="d-label" htmlFor="em">Email</label>

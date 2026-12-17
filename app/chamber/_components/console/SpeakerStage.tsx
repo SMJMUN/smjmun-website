@@ -10,7 +10,7 @@ import { useIsModerator, useR } from "../ctx";
 import { useNow } from "../../_lib/store";
 import { useT } from "../../_lib/i18n";
 import { TimeBar, TimeText } from "./timers";
-import { ExtendPopover } from "./ClockStages";
+import { EditMotionButton, ExtendPopover } from "./ClockStages";
 import { RemarkButton } from "./RemarkButton";
 
 export function SpeakerStage() {
@@ -248,6 +248,7 @@ export function CaucusButtons({ noExtend }: { noExtend?: boolean }) {
           <ExtendPopover open={open} onClose={() => setOpen(false)} anchor={ref} />
         </>
       )}
+      <EditMotionButton small />
       <button onClick={() => dispatch({ type: "caucus.end" })} className="d-tool d-tool-sm !bg-[var(--d-maroon)] !px-3 !text-white">{t("endCaucus")}</button>
     </div>
   );

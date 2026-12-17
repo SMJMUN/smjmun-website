@@ -99,7 +99,7 @@ function RaiseMotion({ initial, onClose, onDone }: { initial: Draft | null; onCl
       )}
       {(d.type === "mod" || d.type === "unmod" || d.type === "tour" || d.type === "cotw") && (
         <div className="mb-4">
-          <label className="d-label">Topic {needsTopic ? "*" : <span className="normal-case tracking-normal">(optional)</span>}</label>
+          <label className="d-label">Agenda {needsTopic ? "*" : <span className="normal-case tracking-normal">(optional)</span>}</label>
           <input className="d-input" value={d.topic} maxLength={160} onChange={(e) => set({ topic: e.target.value })} placeholder="e.g. Humanitarian response in conflict zones" />
         </div>
       )}
@@ -116,10 +116,10 @@ function RaiseMotion({ initial, onClose, onDone }: { initial: Draft | null; onCl
         )}
       </div>
 
-      {(d.type === "mod" || d.type === "unmod" || d.type === "cotw" || d.type === "suspend") && (
+      {(d.type === "mod" || d.type === "unmod" || d.type === "cotw" || d.type === "suspend" || d.type === "custom") && (
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="d-label">{d.type === "suspend" ? "Suspension length (optional)" : "Total time"}</label>
+            <label className="d-label">{d.type === "suspend" ? "Suspension length (optional)" : d.type === "custom" ? "Time (optional, 0 = no clock)" : "Total time"}</label>
             <MinSec value={d.total} onChange={(v) => set({ total: v })} />
             <div className="mt-2"><Presets values={[120, 300, 600, 900, 1200]} value={d.total} onPick={(v) => set({ total: v })} fmt={(v) => `${v / 60}m`} /></div>
           </div>
@@ -203,7 +203,7 @@ function VoteMotions({ onClose, onRaise, onEdit }: { onClose: () => void; onRais
         <div className="relative flex min-h-[300px] flex-col rounded-2xl border border-[var(--d-line)] bg-[var(--d-paper)] p-5">
           <span className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--d-ink)] text-[11px] font-bold text-white">{idx + 1}</span>
           <h3 className="pr-8 text-2xl font-extrabold tracking-tight">{motionLabel(state, m)}</h3>
-          {m.topic && <p className="mt-1 text-sm"><span className="font-semibold text-[var(--d-gold-2)]">Topic </span>{m.topic}</p>}
+          {m.topic && <p className="mt-1 text-sm"><span className="font-semibold text-[var(--d-gold-2)]">Agenda </span>{m.topic}</p>}
           {m.by && (
             <div className="mt-3 flex items-center gap-2 text-sm">
               <Flag iso={state.seats.find((x) => x.id === m.by)?.iso} name={seatName(state, m.by)} size={26} />

@@ -136,7 +136,7 @@ function Access() {
               <button aria-label={show ? "Hide" : "Show"} onClick={() => setShow(!show)} className="rounded-lg p-1.5 hover:bg-[var(--d-bg-2)]">{show ? <EyeOff size={14} /> : <Eye size={14} />}</button>
               <button aria-label="Copy" onClick={() => copy(pw)} className="rounded-lg p-1.5 hover:bg-[var(--d-bg-2)]"><Copy size={14} /></button>
             </span>
-          ) : <span className="text-[10px] text-[var(--d-muted)]">Ask the organizer</span>}
+          ) : <span className="text-[10px] text-[var(--d-muted)]">Ask the Secretariat General</span>}
         </div>
       </div>
       <Sub icon={Gavel} title="Executive Board" />

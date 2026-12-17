@@ -20,7 +20,7 @@ export default function DaisHome() {
       <div className="d-laurel" />
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
         <Brand />
-        <Link href="/chamber/org" className="d-btn d-btn-ghost d-btn-sm">Organizer</Link>
+        <Link href="/chamber/org" className="d-btn d-btn-ghost d-btn-sm">Secretariat General</Link>
       </header>
       <main className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-6 sm:px-6 lg:min-h-[calc(100dvh-90px)] lg:grid-cols-[1fr_1.1fr] lg:pt-0">
         <section>
@@ -36,14 +36,18 @@ export default function DaisHome() {
               Start committee <ArrowRight size={16} />
             </Link>
           </div>
-          <form onSubmit={join} className="mt-5 flex max-w-sm items-center gap-2 rounded-2xl border border-[var(--d-line)] bg-[var(--d-paper)] p-1.5 shadow-sm">
+          <form onSubmit={join} className="mt-5 flex max-w-sm items-center gap-2 rounded-2xl border border-[var(--d-line)] bg-[var(--d-paper)] p-1.5 shadow-sm transition focus-within:border-[var(--d-gold)] focus-within:ring-2 focus-within:ring-[var(--d-gold)]/25">
             <input
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              onChange={(e) => setCode(e.target.value)}
               placeholder="Session code"
               aria-label="Session code"
-              maxLength={8}
-              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base font-bold tracking-[0.25em] placeholder:font-medium placeholder:tracking-normal placeholder:text-[#a89a8d] focus:outline-none"
+              maxLength={12}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base font-bold uppercase tracking-[0.25em] placeholder:font-medium placeholder:normal-case placeholder:tracking-normal placeholder:text-[#a89a8d] focus:outline-none focus-visible:!outline-none"
             />
             <button className="d-btn d-btn-ink d-btn-sm" disabled={!code.trim()}>Join</button>
           </form>

@@ -16,6 +16,7 @@ import { CommitteeIcon, Flag, PageLoader, Spinner } from "../../_components/ui";
 import { daisFetch, syncClock, toast, useNow } from "../../_lib/store";
 import { openConsole } from "../open";
 import { Listen } from "./Listen";
+import { copyCode } from "../share";
 
 interface Data {
   code: string;
@@ -71,7 +72,7 @@ export function Monitor({ code }: { code: string }) {
       setErr(null);
     } catch (e) {
       const x = e as { status?: number; message: string };
-      setErr(x.status === 401 ? "Sign in on the organizer desk first." : x.message);
+      setErr(x.status === 401 ? "Sign in on the Secretariat General desk first." : x.message);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
@@ -103,7 +104,7 @@ export function Monitor({ code }: { code: string }) {
     return (
       <div className="d-stage flex min-h-[100dvh] flex-col items-center justify-center gap-4 p-6 text-center">
         <p className="text-sm text-[var(--d-muted)]">{err}</p>
-        <Link href="/chamber/org" className="d-btn d-btn-ink">Organizer desk</Link>
+        <Link href="/chamber/org" className="d-btn d-btn-ink">Secretariat General desk</Link>
       </div>
     );
   if (!data || !s) return <PageLoader full className="d-stage" label="Opening the room" />;
@@ -113,7 +114,7 @@ export function Monitor({ code }: { code: string }) {
     <div className="d-stage min-h-[100dvh]" data-testid="monitor">
       <header className="sticky top-0 z-30 border-b border-[var(--d-line)] bg-[var(--d-bg)]/90 backdrop-blur">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6">
-          <Link href="/chamber/org" className="d-tool d-tool-sm !px-2" aria-label="Back to organizer desk"><ArrowLeft size={15} /></Link>
+          <Link href="/chamber/org" className="d-tool d-tool-sm !px-2" aria-label="Back to the Secretariat General desk"><ArrowLeft size={15} /></Link>
           <div className="hidden sm:block"><Brand /></div>
           <div className="flex min-w-0 items-center gap-2.5 sm:ml-3 sm:border-l sm:border-[var(--d-line)] sm:pl-4">
             <CommitteeIcon icon={s.committee.icon} size={34} />
@@ -129,8 +130,8 @@ export function Monitor({ code }: { code: string }) {
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <div className="d-tray">
-              <button onClick={() => { void navigator.clipboard?.writeText(code); toast("Session code copied"); }} className="d-tool d-tool-sm !px-2.5 font-mono !tracking-[0.15em]">{code} <Copy size={11} /></button>
-              <button onClick={() => { void navigator.clipboard?.writeText(data.chairPassword); toast("Chair code copied"); }} className="d-tool d-tool-sm !px-2.5 font-mono">EB {data.chairPassword} <Copy size={11} /></button>
+              <button onClick={() => copyCode(code, "session")} className="d-tool d-tool-sm !px-2.5 font-mono !tracking-[0.15em]">{code} <Copy size={11} /></button>
+              <button onClick={() => copyCode(data.chairPassword, "chair")} className="d-tool d-tool-sm !px-2.5 font-mono">EB {data.chairPassword} <Copy size={11} /></button>
             </div>
             <div className="d-tray">
               <a href={`/chamber/r/${code}/report`} target="_blank" rel="noreferrer" className="d-tool d-tool-sm !px-2.5"><FileBarChart size={13} /> Report</a>
@@ -488,7 +489,7 @@ function Messages({ code, s, onClearAnnounce }: { code: string; s: RoomState; on
       <div className="flex items-center gap-2 border-b border-[var(--d-line)] px-4 py-3">
         <Building2 size={15} className="text-[var(--d-gold-2)]" />
         <div>
-          <div className="text-sm font-extrabold">Organizer desk</div>
+          <div className="text-sm font-extrabold">Secretariat General desk</div>
           <div className="text-[10px] text-[var(--d-muted)]">Private chat with this committee’s Executive Board</div>
         </div>
       </div>
@@ -503,7 +504,7 @@ function Messages({ code, s, onClearAnnounce }: { code: string; s: RoomState; on
         </div>
       )}
       <div ref={box} className="d-scroll max-h-[340px] min-h-[140px] flex-1 space-y-2 overflow-y-auto px-4 py-3">
-        {msgs.length === 0 && <p className="py-6 text-center text-xs text-[var(--d-muted)]">No messages yet. Chairs reach you from their console’s chat → Organizer desk.</p>}
+        {msgs.length === 0 && <p className="py-6 text-center text-xs text-[var(--d-muted)]">No messages yet. Chairs reach you from their console’s chat → Secretariat General.</p>}
         {msgs.map((m) => {
           const mine = m.fromKey.startsWith("o:") || m.fromKey === "c:org";
           if (m.thread === "all") return <div key={m.id} className="text-center text-[10px] text-[var(--d-muted)]">📣 {m.body} · {time(m.at)}</div>;

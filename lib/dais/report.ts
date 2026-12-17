@@ -53,7 +53,7 @@ function remarksFor(s: RoomState, sp: string): Remark[] {
   return Object.entries(byChair)
     .filter(([, n]) => n.text.trim() || Object.values(n.r).some((v) => v > 0))
     .map(([chairId, n]) => ({
-      chair: s.chairs.find((c) => c.id === chairId)?.name ?? (chairId === "org" ? "Organizer" : "Chair"),
+      chair: s.chairs.find((c) => c.id === chairId)?.name ?? (chairId === "org" ? "Secretariat General" : "Chair"),
       text: n.text.trim(),
       ratings: factors.filter((f) => (n.r[f.id] ?? 0) > 0).map((f) => ({ name: f.name, v: n.r[f.id] })),
     }));

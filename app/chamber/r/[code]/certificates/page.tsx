@@ -48,7 +48,7 @@ export default function CertificatesPage() {
           /* fall through */
         }
       }
-      if (!dead) setError("Sign in as an SMJMUN organizer, or open this from the chair console.");
+      if (!dead) setError("Sign in as the SMJMUN Secretariat General, or open this from the chair console.");
     })();
     return () => {
       dead = true;
@@ -66,7 +66,7 @@ export default function CertificatesPage() {
       <div className="flex min-h-[100dvh] items-center justify-center p-6">
         <div className="d-card max-w-sm p-7 text-center">
           <p className="font-bold">{error}</p>
-          <Link href="/chamber/org" className="d-btn d-btn-maroon mt-5">Organizer sign-in</Link>
+          <Link href="/chamber/org" className="d-btn d-btn-maroon mt-5">Secretariat General sign-in</Link>
         </div>
       </div>
     );
@@ -80,7 +80,7 @@ export default function CertificatesPage() {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center p-6">
         <div className="d-card max-w-sm p-7 text-center" data-testid="cert-locked">
-          <p className="font-bold">Certificates unlock once the organizer approves the winners.</p>
+          <p className="font-bold">Certificates unlock once the Secretariat General approves the winners.</p>
           <p className="mt-1 text-xs text-[var(--d-muted)]">Current status: {aw.status}</p>
         </div>
       </div>

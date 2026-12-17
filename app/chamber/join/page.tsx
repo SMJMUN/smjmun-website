@@ -106,7 +106,7 @@ function Join() {
                 {(
                   [
                     ["delegate", UserRound, "Delegate", "Join as a country delegation"],
-                    ["chair", Gavel, "Chair", "Co-chair panel"],
+                    ["chair", Gavel, "Chair", "Executive Board panel"],
                     ["advisor", GraduationCap, "Faculty advisor", "Observer view for advisors"],
                   ] as const
                 ).map(([k, Icon, label, sub]) => (
@@ -268,7 +268,7 @@ function ChairJoin({ info }: { info: Info }) {
         disabled={busy || !password || (isNew ? !newName.trim() : !chairId)}
         onClick={() => join({ kind: "chair", password, mode, ...(isNew ? { chairName: newName.trim() } : { chairId }) })}
       >
-        {busy && <Spinner />} Open chair panel <ArrowRight size={14} />
+        {busy && <Spinner />} Open Executive Board panel <ArrowRight size={14} />
       </button>
     </div>
   );

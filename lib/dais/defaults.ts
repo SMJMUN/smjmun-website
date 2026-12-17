@@ -8,7 +8,7 @@ export function newAwards(): Awards {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  access: { chat: true, ownStatus: true, noApproval: true, delegateDocs: true },
+  access: { chat: true, ownStatus: false, noApproval: true, delegateDocs: true },
   sound: { gavel: true, knockAt: 15 },
   clock: { startOnNext: false },
   motions: {

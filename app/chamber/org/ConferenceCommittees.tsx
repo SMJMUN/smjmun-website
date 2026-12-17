@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRight, Copy, Download, DoorOpen, Eye, Globe, Pencil, Plus, RefreshCw, Sparkles, Trash2, Users, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Copy, Download, Link2, DoorOpen, Eye, Globe, Pencil, Plus, RefreshCw, Share2, Sparkles, Trash2, Users, Wand2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BUNDLES, COMMITTEES, P5, findCommittee, findCountry, searchCountries } from "@/lib/dais/countries";
 import { CommitteeIcon, Flag, Modal, Spinner, Toggle } from "../_components/ui";
 import { daisFetch, toast } from "../_lib/store";
 import { openConsole } from "./open";
+import { copyCode, shareEbCodes } from "./share";
 import type { Committee, Dash, Post } from "./Conference";
 import { committeeIcon, committeeShort, countryKey } from "./conference-shared";
 
@@ -27,6 +28,7 @@ interface RoomOutcome {
   created: boolean;
   seats: number;
   added: string[];
+  removed: string[];
   updated: number;
   stale: string[];
   noCountry: string[];
@@ -57,9 +59,11 @@ export function CommitteesView({ d, post, load, onShowDelegates }: { d: Dash; po
   const [auto, setAuto] = useState<AutoResult | null>(null);
   const s = d.summary;
   const demand = useMemo(() => new Map(d.demand.map((x) => [x.committeeId, x])), [d.demand]);
-  const pool = d.participants.filter((p) => p.eligibility === "ELIGIBLE" && p.category !== "PRESS").length;
-  const allotted = d.participants.filter((p) => p.committeeId).length;
-  const withCountry = d.participants.filter((p) => p.committeeId && p.portfolio).length;
+  // Same pool as the Delegates view: everyone not removed, press aside.
+  const inPool = d.participants.filter((p) => p.eligibility !== "EXCLUDED" && p.category !== "PRESS");
+  const pool = inPool.length;
+  const allotted = inPool.filter((p) => p.committeeId).length;
+  const withCountry = inPool.filter((p) => p.committeeId && p.portfolio).length;
   const seats = d.committees.reduce((a, c) => a + c.capacity, 0);
   const router = useRouter();
   const [rooms, setRooms] = useState<Map<string, Room>>(new Map());
@@ -84,7 +88,7 @@ export function CommitteesView({ d, post, load, onShowDelegates }: { d: Dash; po
     try {
       const r = await daisFetch<{ results: RoomOutcome[] }>(roomsUrl, { method: "POST", json: { committeeIds } });
       const made = r.results.filter((x) => x.created).length;
-      const changed = r.results.filter((x) => !x.created && (x.added.length || x.updated)).length;
+      const changed = r.results.filter((x) => !x.created && (x.added.length || x.updated || x.removed.length)).length;
       toast([made ? `${made} room${made === 1 ? "" : "s"} created` : "", changed ? `${changed} updated` : "", !made && !changed ? "Rooms already up to date" : ""].filter(Boolean).join(" · "));
       setRoomReport(r.results);
       await loadRooms();
@@ -164,7 +168,7 @@ export function CommitteesView({ d, post, load, onShowDelegates }: { d: Dash; po
           <b>Committee rooms.</b>{" "}
           <span className="text-[var(--d-muted)]">
             {rooms.size ? `${rooms.size} of ${d.committees.length} committees have a live room. ` : "Make a live room for each committee: its countries, delegate names, Executive Board and veto come from here. "}
-            Changed the allotment later? Update the rooms; nothing is removed from a room.
+            Changed the allotment later? Update the rooms to match it (seats already active in a live session are kept).
           </span>
         </div>
         <div className="d-tray max-w-full flex-wrap">
@@ -249,12 +253,10 @@ export function CommitteesView({ d, post, load, onShowDelegates }: { d: Dash; po
                     {c.portfolios.length ? <span className="text-[var(--d-muted)]"> · {left.length} of {c.portfolios.length} on the list free</span> : <span className="text-[var(--d-muted)]"> · any country</span>}
                   </span>
                 </div>
-                {c.portfolios.length > 0 && left.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1" title={left.join(", ")}>
-                    {left.slice(0, 12).map((x) => <Flag key={x} iso={findCountry(x)?.iso} name={x} size={18} />)}
-                    {left.length > 12 && <span className="text-[10px] font-bold text-[var(--d-muted)]">+{left.length - 12}</span>}
-                  </div>
-                )}
+                <div className="mt-1.5 flex h-[18px] items-center gap-1 overflow-hidden" title={left.join(", ")}>
+                  {c.portfolios.length > 0 && left.slice(0, 12).map((x) => <Flag key={x} iso={findCountry(x)?.iso} name={x} size={18} />)}
+                  {c.portfolios.length > 0 && left.length > 12 && <span className="text-[10px] font-bold text-[var(--d-muted)]">+{left.length - 12}</span>}
+                </div>
 
                 {(() => {
                   const r = rooms.get(c.id);
@@ -268,15 +270,22 @@ export function CommitteesView({ d, post, load, onShowDelegates }: { d: Dash; po
                   return (
                     <div className="mt-3 rounded-xl bg-[var(--d-side)] px-3 py-2 text-white" data-testid={`room-${committeeShort(c)}`}>
                       <div className="flex flex-wrap items-center gap-2">
-                        <button onClick={() => copy(r.code, "Session code")} className="flex items-center gap-1 rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-xs font-bold tracking-[0.15em]" title="Session code (delegates) · copy">{r.code}<Copy size={10} className="opacity-60" /></button>
-                        <button onClick={() => copy(r.chairPassword, "Chair code")} className="flex items-center gap-1 rounded-md border border-white/20 px-1.5 py-0.5 font-mono text-xs font-bold tracking-[0.15em]" title="Chair code (Executive Board) · copy">{r.chairPassword}<Copy size={10} className="opacity-60" /></button>
+                        <button onClick={() => copyCode(r.code, "session")} className="flex h-6 items-center gap-1.5 rounded-md bg-white/10 px-2 font-mono text-xs font-bold leading-none tracking-[0.15em]" title="Session code (delegates) · copy"><span className="text-[8px] font-sans tracking-wider opacity-60">CODE</span>{r.code}<Copy size={10} className="shrink-0 opacity-60" /></button>
+                        <button onClick={() => copyCode(r.chairPassword, "chair")} className="flex h-6 items-center gap-1.5 rounded-md border border-white/20 px-2 font-mono text-xs font-bold leading-none tracking-[0.15em]" title="Chair code (Executive Board) · copy"><span className="text-[8px] font-sans tracking-wider opacity-60">CHAIR</span>{r.chairPassword}<Copy size={10} className="shrink-0 opacity-60" /></button>
                         <span className="ml-auto text-[10px] font-bold uppercase text-[var(--d-side-muted)]">{PHASE[r.phase] ?? r.phase}</span>
                       </div>
-                      <div className="mt-1 text-[11px] text-[var(--d-side-muted)]">{r.seats} delegations · {r.named} with a delegate’s name</div>
+                      <div className="mt-1 text-[11px] text-[var(--d-side-muted)]">{r.seats} delegation{r.seats === 1 ? "" : "s"} · {r.named} with a delegate’s name</div>
+                      {r.named < given ? (
+                        <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-[#ffb4a8]" data-testid={`room-stale-${committeeShort(c)}`}><AlertTriangle size={11} /> {given - r.named} allotted delegate{given - r.named === 1 ? " isn’t" : "s aren’t"} in the room yet. Press Update.</div>
+                      ) : given > 0 && r.seats > given ? (
+                        <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-[#ffb4a8]" data-testid={`room-extra-${committeeShort(c)}`}><AlertTriangle size={11} /> {r.seats - given} extra delegation{r.seats - given === 1 ? "" : "s"} in the room. Press Update.</div>
+                      ) : null}
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <a href={`/chamber/org/${r.code}`} className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold hover:bg-white/20"><Eye size={11} /> Monitor</a>
                         <button onClick={() => void consoleFor(r.code)} disabled={!!busy} className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold hover:bg-white/20">{busy === `open-${r.code}` ? <Spinner className="h-3 w-3" /> : <ArrowRight size={11} />} Console</button>
                         <button onClick={() => void makeRooms(`room-${c.id}`, [c.id])} disabled={!!busy} className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold hover:bg-white/20" data-testid={`room-update-${committeeShort(c)}`} title="Bring in the latest allotment">{busy === `room-${c.id}` ? <Spinner className="h-3 w-3" /> : <RefreshCw size={11} />} Update</button>
+                        <button onClick={() => copy(`${location.origin}/chamber/join?code=${r.code}&as=chair`, "Chair link")} className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold hover:bg-white/20" title="Link that opens the chair sign-in for this room (they still need the chair code)" data-testid={`chair-link-${committeeShort(c)}`}><Link2 size={11} /> Chair link</button>
+                        <button onClick={() => void shareEbCodes({ short: committeeShort(c), code: r.code, chairPassword: r.chairPassword })} className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold hover:bg-white/20" title="Send both codes to this committee's Executive Board (WhatsApp)" data-testid={`share-${committeeShort(c)}`}><Share2 size={11} /> Share with EB</button>
                       </div>
                     </div>
                   );
@@ -443,7 +452,7 @@ function CommitteeForm({ committee, members, post, onClose, onSaved }: { committ
             </div>
           </div>
           {!fixed ? (
-            <p className="rounded-xl bg-[var(--d-paper)] px-3 py-3 text-xs text-[var(--d-muted)]">The organizer can give any country to a delegate here. Pick “Fixed list” to set this committee’s own countries: they show first when choosing, and “Fill” hands them out automatically. Any other country can still be chosen.</p>
+            <p className="rounded-xl bg-[var(--d-paper)] px-3 py-3 text-xs text-[var(--d-muted)]">The Secretariat General can give any country to a delegate here. Pick “Fixed list” to set this committee’s own countries: they show first when choosing, and “Fill” hands them out automatically. Any other country can still be chosen.</p>
           ) : (
             <>
               <div className="relative">
@@ -510,9 +519,10 @@ function RoomReport({ list, onClose }: { list: RoomOutcome[]; onClose: () => voi
             <div className="flex flex-wrap items-center gap-2">
               <b className="text-sm">{r.short}</b>
               <span className="font-mono font-bold tracking-wider">{r.code}</span>
-              <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-bold uppercase", r.created ? "bg-[var(--d-gold-soft)] text-[var(--d-gold-2)]" : "bg-[var(--d-bg-2)] text-[var(--d-muted)]")}>{r.created ? `Created · ${r.seats} delegations` : r.added.length || r.updated ? "Updated" : "Up to date"}</span>
+              <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-bold uppercase", r.created ? "bg-[var(--d-gold-soft)] text-[var(--d-gold-2)]" : "bg-[var(--d-bg-2)] text-[var(--d-muted)]")}>{r.created ? `Created · ${r.seats} delegations` : r.added.length || r.updated || r.removed.length ? "Updated" : "Up to date"}</span>
             </div>
             {!r.created && r.added.length > 0 && <div className="mt-0.5">Added: {r.added.join(", ")}</div>}
+            {!r.created && r.removed.length > 0 && <div className="mt-0.5">Removed (not in allotment): {r.removed.join(", ")}</div>}
             {!r.created && r.updated > 0 && <div className="mt-0.5">{r.updated} delegate name{r.updated === 1 ? "" : "s"} / school{r.updated === 1 ? "" : "s"} refreshed</div>}
             {r.stale.length > 0 && <div className="mt-0.5 text-[var(--d-maroon)]">In the room, but no delegate here holds it: {r.stale.join(", ")}. Left in place; the chair can remove it in Setup.</div>}
             {r.noCountry.length > 0 && <div className="mt-0.5 text-[var(--d-maroon)]">No country yet, so no seat: {r.noCountry.join(", ")}.</div>}

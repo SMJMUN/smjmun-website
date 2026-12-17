@@ -126,7 +126,7 @@ export function Setup() {
             <div className="min-w-0">
               <div className={cn("truncate text-3xl font-extrabold tracking-tight", !s.committee.short && "text-[var(--d-muted)]")}>{s.committee.short || "Untitled committee"}</div>
               {s.committee.full && <div className="truncate text-sm text-[var(--d-muted)]">{s.committee.full}</div>}
-              <div className="truncate text-sm"><span className="font-semibold text-[var(--d-gold-2)]">Topic: </span><span className={cn(!s.committee.topic && "text-[var(--d-muted)]")}>{s.committee.topic || "Your topic appears here"}</span></div>
+              <div className="truncate text-sm"><span className="font-semibold text-[var(--d-gold-2)]">Agenda: </span><span className={cn(!s.committee.topic && "text-[var(--d-muted)]")}>{s.committee.topic || "Your agenda appears here"}</span></div>
               {s.chairs.length > 0 && <div className="truncate text-xs text-[var(--d-muted)]">Chaired by {s.chairs.map((c) => c.name).join(", ")}</div>}
             </div>
           </div>
@@ -163,7 +163,7 @@ export function Setup() {
               )}
             </div>
             <div>
-              <label className="d-label" htmlFor="tp">Topic</label>
+              <label className="d-label" htmlFor="tp">Agenda</label>
               <input id="tp" className="d-input" placeholder="e.g. The situation in Haiti" value={topic} onChange={(e) => setTopic(e.target.value)} onBlur={flushTopic} />
             </div>
           </div>

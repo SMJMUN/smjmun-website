@@ -248,7 +248,10 @@ act({ type: "vote.close" });
 // ── Delegate permissions ──
 act({ type: "member.add", id: "md1", member: { kind: "delegate", name: "Egypt delegate", seat: sid("Egypt") } }, { kind: "system" });
 const egypt: Actor = { kind: "delegate", member: "md1", seat: sid("Egypt") };
+expectFail({ type: "att.set", id: sid("Egypt"), v: "P" }, "FORBIDDEN", "self roll call is off by default (chair only)", egypt);
+act({ type: "settings.patch", section: "access", value: { ownStatus: true } });
 act({ type: "att.set", id: sid("Egypt"), v: "P" }, egypt);
+act({ type: "settings.patch", section: "access", value: { ownStatus: false } });
 expectFail({ type: "att.set", id: sid("France"), v: "A" }, "FORBIDDEN", "delegate cannot change others", egypt);
 expectFail({ type: "sp.next" }, "FORBIDDEN", "delegate cannot run floor", egypt);
 
@@ -264,6 +267,10 @@ act({ type: "vote.close" });
 for (const n of ["India", "Brazil", "France", "China", "Egypt", "Iran"]) act({ type: "att.set", id: sid(n), v: "P" });
 act({ type: "day.set", day: 2 });
 ok(s.day === 2, "day 2 set");
+ok(s.phase === "rollcall", "a new day starts with the roll call");
+act({ type: "att.all", v: "PV" }); // same roll as Day 1
+for (const n of ["India", "Brazil", "France", "China", "Egypt", "Iran"]) act({ type: "att.set", id: sid(n), v: "P" });
+act({ type: "session.begin" });
 expectFail({ type: "day.set", day: 3 }, "FORBIDDEN", "delegate cannot change the day", egypt);
 act({ type: "motion.raise", motion: { id: "mday2", type: "mod", topic: "Funding health systems", by: sid("India"), total: 90, per: 30 } });
 act({ type: "motion.accept", id: "mday2" });

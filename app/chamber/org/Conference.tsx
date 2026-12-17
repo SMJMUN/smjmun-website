@@ -112,7 +112,7 @@ export function getConferenceId(): string | null {
     return null;
   }
 }
-function setConferenceId(id: string | null) {
+export function setConferenceId(id: string | null) {
   try {
     if (id) localStorage.setItem(KEY, id);
     else localStorage.removeItem(KEY);
@@ -126,23 +126,36 @@ export const fullName = (p: { firstName: string; lastName: string }) => `${p.fir
 
 // ─── Tab ──────────────────────────────────────────────────────────
 
-export function ConferenceTab({ onChange }: { onChange?: (title: string | null) => void }) {
-  const [id, setId] = useState<string | null>(null);
+export function ConferenceTab({
+  conferenceId,
+  onSelectId,
+  onChange,
+}: {
+  conferenceId?: string | null;
+  onSelectId?: (id: string | null) => void;
+  onChange?: (title: string | null) => void;
+}) {
+  const [localId, setLocalId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => {
-      setId(getConferenceId());
+      if (conferenceId === undefined) setLocalId(getConferenceId());
       setReady(true);
     }, 0);
     return () => clearTimeout(t);
-  }, []);
-  const choose = (next: string | null) => {
-    setConferenceId(next);
-    setId(next);
-    if (!next) onChange?.(null);
-  };
+  }, [conferenceId]);
+  const id = conferenceId !== undefined ? conferenceId : localId;
+  const choose = useCallback(
+    (next: string | null) => {
+      setConferenceId(next);
+      if (onSelectId) onSelectId(next);
+      else setLocalId(next);
+      if (!next) onChange?.(null);
+    },
+    [onSelectId, onChange]
+  );
   if (!ready) return <PageLoader label="Loading conferences" />;
-  return id ? <Workspace id={id} onBack={() => choose(null)} onLoaded={(t) => onChange?.(t)} /> : <Picker onPick={choose} />;
+  return id ? <Workspace key={id} id={id} onBack={() => choose(null)} onLoaded={(t) => onChange?.(t)} /> : <Picker onPick={choose} />;
 }
 
 // ─── Step 1: pick the conference ─────────────────────────────────
@@ -178,7 +191,7 @@ function Picker({ onPick }: { onPick: (workspaceId: string) => void }) {
     <section data-testid="conference-picker">
       <div className="mb-5">
         <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--d-gold-2)]">Step 1 · Conference</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Which conference are you running?</h1>
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Which conference would you like to see?</h1>
         <p className="mt-1 max-w-xl text-sm text-[var(--d-muted)]">These come from the SMJMUN website. Pick one to bring in its registered delegates, or add your own.</p>
       </div>
       {data === null ? (
@@ -200,12 +213,13 @@ function Picker({ onPick }: { onPick: (workspaceId: string) => void }) {
           )}
           {list.length === 0 ? (
             <div className="d-deck p-10 text-center text-sm text-[var(--d-muted)]">
-              {data.isAdmin ? "No conferences on the website yet." : "No conference has been shared with you yet. Ask the SMJMUN admin to add you as an organizer."}
+              {data.isAdmin ? "No conferences on the website yet." : "No conference has been shared with you yet. Ask the SMJMUN admin to add you to the Secretariat."}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {list.map((s) => {
-                const canOpen = !!s.workspaceId || data.isAdmin;
+                const isChamber = s.sanityConferenceId.startsWith("chamber");
+                const canOpen = !!s.workspaceId || data.isAdmin || s.sanityConferenceId.startsWith("chamber-event:");
                 return (
                   <button
                     key={s.sanityConferenceId}
@@ -225,9 +239,13 @@ function Picker({ onPick }: { onPick: (workspaceId: string) => void }) {
                       {busy === s.sanityConferenceId ? <Spinner /> : <ArrowRight size={16} className="mt-1 shrink-0 text-[var(--d-muted)]" />}
                     </div>
                     <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase">
-                      {data.sources && <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5">{s.paidCount} paid · {s.registrationCount} registered</span>}
-                      {s.workspaceId ? <span className="rounded-full bg-[var(--d-gold-soft)] px-2 py-0.5 text-[var(--d-gold-2)]">Set up</span> : <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5 text-[var(--d-muted)]">Not started</span>}
-                      {!s.inSanity && <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5 text-[var(--d-muted)]">Not on website</span>}
+                      {isChamber ? (
+                        s.committeeCount > 0 && <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5">{s.committeeCount} {s.committeeCount === 1 ? "committee" : "committees"}</span>
+                      ) : (
+                        data.sources && <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5">{s.paidCount} paid · {s.registrationCount} registered</span>
+                      )}
+                      {s.workspaceId ? <span className="rounded-full bg-[var(--d-gold-soft)] px-2 py-0.5 text-[var(--d-gold-2)]">Set up</span> : <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5 text-[var(--d-muted)]">{isChamber ? "From Set up" : "Not started"}</span>}
+                      {!s.inSanity && <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5 text-[var(--d-muted)]">{isChamber ? "Chamber setup" : "Not on website"}</span>}
                     </div>
                   </button>
                 );
@@ -246,7 +264,7 @@ function Workspace({ id, onBack, onLoaded }: { id: string; onBack: () => void; o
   const [d, setD] = useState<Dash | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "website" | "manual" | "review" | "excluded" | "unallotted">("all");
+  const [filter, setFilter] = useState<"all" | "website" | "manual" | "review" | "excluded" | "unallotted" | "nocountry">("all");
   const [inCommittee, setInCommittee] = useState<string | null>(null);
   const [view, setView] = useState<"delegates" | "committees">("delegates");
   const [adding, setAdding] = useState(false);
@@ -347,6 +365,7 @@ function Workspace({ id, onBack, onLoaded }: { id: string; onBack: () => void; o
       if (filter === "excluded" && p.eligibility !== "EXCLUDED") return false;
       if ((filter === "website" || filter === "manual" || filter === "unallotted") && p.eligibility === "EXCLUDED") return false;
       if (filter === "unallotted" && (p.committeeId || p.category === "PRESS")) return false;
+      if (filter === "nocountry" && (!p.committeeId || p.portfolio || p.category === "PRESS" || p.eligibility === "EXCLUDED")) return false;
       if (inCommittee && p.committeeId !== inCommittee) return false;
       if (!n) return true;
       return [p.firstName, p.lastName, p.email, p.institution, p.city, p.committeePreference, p.phone].some((x) => x?.toLowerCase().includes(n));
@@ -359,10 +378,18 @@ function Workspace({ id, onBack, onLoaded }: { id: string; onBack: () => void; o
   const paid = reg.PAID ?? 0;
   const notPaid = Object.entries(reg).filter(([k]) => k !== "PAID").reduce((a, [, n]) => a + n, 0);
   const manual = s.total - s.imported;
+  const inPool = (p: Participant) => p.eligibility !== "EXCLUDED" && p.category !== "PRESS";
+  const noCommittee = d.participants.filter((p) => inPool(p) && !p.committeeId).length;
+  const noCountry = d.participants.filter((p) => inPool(p) && p.committeeId && !p.portfolio).length;
+  const showFilter = (f: typeof filter) => {
+    setInCommittee(null);
+    setQ("");
+    setFilter(f);
+  };
 
   function exportCsv() {
     const head = ["First name", "Last name", "Email", "Phone", "School", "City", "Committee preference", "Source", "Category", "Status", "Committee", "Country"];
-    const lines = [head, ...d!.participants.map((p) => [p.firstName, p.lastName, p.email, p.phone, p.institution, p.city, p.committeePreference, p.registrationId ? "Website" : "Added by organizer", CATEGORY[p.category], p.eligibility, p.committeeId ? committeeOf.get(p.committeeId) : "", p.portfolio])].map((r) => r.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(","));
+    const lines = [head, ...d!.participants.map((p) => [p.firstName, p.lastName, p.email, p.phone, p.institution, p.city, p.committeePreference, p.registrationId ? "Website" : "Added by Secretariat General", CATEGORY[p.category], p.eligibility, p.committeeId ? committeeOf.get(p.committeeId) : "", p.portfolio])].map((r) => r.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(","));
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
     a.download = `${d!.conference.title.replace(/[^\w]+/g, "-").toLowerCase()}-delegates.csv`;
@@ -371,7 +398,7 @@ function Workspace({ id, onBack, onLoaded }: { id: string; onBack: () => void; o
 
   return (
     <section data-testid="conference-workspace">
-      <button onClick={onBack} className="mb-3 flex items-center gap-1 text-xs font-bold text-[var(--d-muted)] hover:text-[var(--d-ink)]" data-testid="change-conference"><ArrowLeft size={13} /> All conferences</button>
+      <button onClick={onBack} className="d-btn d-btn-ghost d-btn-sm mb-3" data-testid="change-conference"><ArrowLeft size={14} /> All conferences</button>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--d-gold-2)]">{view === "delegates" ? "Step 2 · Delegates" : "Step 3 · Committees & allotment"}</p>
@@ -418,6 +445,15 @@ function Workspace({ id, onBack, onLoaded }: { id: string; onBack: () => void; o
         <Stat icon={<AlertTriangle size={14} />} n={s.review} label="Need a decision" tone={s.review ? "warn" : undefined} />
       </div>
 
+      {(noCommittee > 0 || noCountry > 0 || s.review > 0) && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-[var(--d-maroon)]/30 bg-[var(--d-maroon-soft)] px-4 py-3 text-sm text-[var(--d-maroon)]" data-testid="pending-warning">
+          <span className="flex items-center gap-1.5 font-extrabold"><AlertTriangle size={15} /> Still to do</span>
+          {noCommittee > 0 && <button onClick={() => showFilter("unallotted")} className="font-semibold underline underline-offset-2" data-testid="warn-no-committee">{noCommittee} without a committee</button>}
+          {noCountry > 0 && <button onClick={() => showFilter("nocountry")} className="font-semibold underline underline-offset-2" data-testid="warn-no-country">{noCountry} in a committee but no country</button>}
+          {s.review > 0 && <button onClick={() => showFilter("review")} className="font-semibold underline underline-offset-2">{s.review} need a decision</button>}
+        </div>
+      )}
+
       {lastImport && <ImportReport r={lastImport} onClose={() => setLastImport(null)} />}
 
       <div className="d-deck mb-3 flex flex-wrap items-center gap-2 !p-2">
@@ -429,7 +465,7 @@ function Workspace({ id, onBack, onLoaded }: { id: string; onBack: () => void; o
           {inCommittee && (
             <button onClick={() => setInCommittee(null)} className="d-tool d-tool-sm shrink-0 !bg-[var(--d-gold-soft)] !px-3 !text-[var(--d-gold-2)]" title="Show everyone" data-testid="committee-filter">In {committeeOf.get(inCommittee)} ✕</button>
           )}
-          {([["all", "All"], ["unallotted", `Not allotted${s.unassigned ? ` (${s.unassigned})` : ""}`], ["website", "Website"], ["manual", "Added by you"], ["review", `Review${s.review ? ` (${s.review})` : ""}`], ["excluded", "Removed"]] as const).map(([k, label]) => (
+          {([["all", "All"], ["unallotted", `Not allotted${noCommittee ? ` (${noCommittee})` : ""}`], ["nocountry", `No country${noCountry ? ` (${noCountry})` : ""}`], ["website", "Website"], ["manual", "Added by you"], ["review", `Review${s.review ? ` (${s.review})` : ""}`], ["excluded", "Removed"]] as const).map(([k, label]) => (
             <button key={k} onClick={() => setFilter(k)} data-testid={`filter-${k}`} className={cn("d-tool d-tool-sm shrink-0 !px-3", filter === k && "!bg-[var(--d-ink)] !text-white")}>{label}</button>
           ))}
           <button onClick={exportCsv} disabled={!d.participants.length} className="d-tool d-tool-sm shrink-0 !px-3" title="Download every delegate as CSV"><Download size={13} /></button>
@@ -453,10 +489,10 @@ function Workspace({ id, onBack, onLoaded }: { id: string; onBack: () => void; o
           </div>
           <ul className="divide-y divide-[var(--d-line)]" data-testid="delegate-list">
             {shown.slice(0, 500).map((p) => (
-              <li key={p.id} data-testid={`p-${p.email}`} className={cn("grid grid-cols-1 gap-1 px-4 py-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,0.75fr)_96px_150px_190px] lg:items-center lg:gap-3", p.eligibility === "EXCLUDED" && "opacity-50")}>
+              <li key={p.id} data-testid={`p-${p.email}`} className={cn(inPool(p) && (!p.committeeId || !p.portfolio) && "bg-[var(--d-maroon-soft)]/40", "grid grid-cols-1 gap-1 px-4 py-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,0.75fr)_96px_150px_190px] lg:items-center lg:gap-3", p.eligibility === "EXCLUDED" && "opacity-50")}>
                 <div className="min-w-0">
                   <div className="truncate text-sm font-bold">{fullName(p)}</div>
-                  <div className="truncate text-xs text-[var(--d-muted)]">{p.email}{p.phone ? ` · ${p.phone}` : ""}</div>
+                  <div className="truncate text-xs text-[var(--d-muted)]">{p.email.endsWith("@chamber.local") ? "From allotment sheet" : p.email}{p.phone ? ` · ${p.phone}` : ""}</div>
                 </div>
                 <div className="truncate text-xs">{p.institution || <span className="text-[var(--d-muted)]">—</span>}{p.city ? <span className="text-[var(--d-muted)]"> · {p.city}</span> : null}</div>
                 <div className="truncate text-xs">{p.committeePreference || <span className="text-[var(--d-muted)]">—</span>}</div>

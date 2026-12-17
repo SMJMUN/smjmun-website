@@ -47,7 +47,7 @@ export function AnnounceBanner({ dark }: { dark?: boolean }) {
           data-testid="announce-ack"
           onClick={() => dispatch({ type: "announce.ack", id: a.id })}
           className="shrink-0 rounded-md bg-white px-2 py-1 text-[10px] font-bold text-[var(--d-maroon)] disabled:bg-white/20 disabled:text-white"
-          title="Tell the organizers you've seen this"
+          title="Tell the Secretariat General you've seen this"
         >
           {acked ? "✓ Acknowledged" : "Got it"}
         </button>
@@ -100,7 +100,8 @@ export function DayChip() {
               key={d}
               data-testid={`day-${d}`}
               onClick={() => {
-                if (d !== state.day && (d < state.day ? confirm(`Go back to Day ${d}? New activity will be recorded on Day ${d}.`) : true)) dispatch({ type: "day.set", day: d });
+                const fresh = d > state.day && !state.segs.some((x) => x.day === d) && (state.phase === "live" || state.phase === "ended");
+                if (d !== state.day && (d < state.day ? confirm(`Go back to Day ${d}? New activity will be recorded on Day ${d}.`) : !fresh || confirm(`Start Day ${d}? The roll call is taken again and motions still on the floor lapse.`))) dispatch({ type: "day.set", day: d });
                 setOpen(false);
               }}
               className={cn("rounded-lg py-1.5 text-xs font-bold", d === state.day ? "bg-[var(--d-ink)] text-white" : "bg-[var(--d-bg-2)] hover:bg-[var(--d-gold-soft)]")}

@@ -177,7 +177,7 @@ export function Listen({ code, mic, onRequest, requested }: { code: string; mic:
           </label>
         </>
       )}
-      <p className="mt-3 text-[10px] leading-relaxed text-[var(--d-muted)]">Only organizers can listen. The room sees an ON AIR badge while the mic is on, and audio isn’t stored: each piece is deleted after about a minute.</p>
+      <p className="mt-3 text-[10px] leading-relaxed text-[var(--d-muted)]">Only the Secretariat General can listen. The room sees an ON AIR badge while the mic is on, and audio isn’t stored: each piece is deleted after about a minute.</p>
     </div>
   );
 }

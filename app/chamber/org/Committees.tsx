@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Copy, Download, Eye, FileBarChart, Plus, Radio, Search, Trash2, Wand2 } from "lucide-react";
+import { ArrowRight, Copy, Download, Eye, FileBarChart, Plus, Radio, Search, Share2, Trash2, Wand2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CommitteeIcon, Spinner } from "../_components/ui";
 import { daisFetch, saveSeat, toast } from "../_lib/store";
 import { openConsole } from "./open";
+import { copyCode, shareEbCodes } from "./share";
 
 export interface OrgRoom {
   id: string;
@@ -41,11 +42,6 @@ export const PHASE: Record<string, [string, string]> = {
   ended: ["Ended", "bg-[var(--d-ink)] text-white"],
 };
 
-const copy = (text: string, what: string) => {
-  void navigator.clipboard?.writeText(text);
-  toast(`${what} copied`);
-};
-
 export function Committees({ rooms, reload, onSetup }: { rooms: OrgRoom[]; reload: () => Promise<void> | void; onSetup: () => void }) {
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -73,7 +69,7 @@ export function Committees({ rooms, reload, onSetup }: { rooms: OrgRoom[]; reloa
     setBusy(lcCommitteeId ?? "blank");
     try {
       const r = await daisFetch<{ code: string; token: string }>("/api/dais/rooms", { method: "POST", json: { lcCommitteeId } });
-      saveSeat(r.code, { token: r.token, kind: "chair", name: "Organizer", chairId: "org", organizer: true });
+      saveSeat(r.code, { token: r.token, kind: "chair", name: "Secretariat General", chairId: "org", organizer: true });
       router.push(`/chamber/r/${r.code}`);
     } catch (e) {
       toast((e as Error).message, "error");
@@ -129,7 +125,7 @@ export function Committees({ rooms, reload, onSetup }: { rooms: OrgRoom[]; reloa
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--d-gold-2)]">Committees</p>
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Every committee room</h1>
-          <p className="mt-1 max-w-xl text-sm text-[var(--d-muted)]">Hand each Executive Board its session code and chair code. Watch any room live, open its console, or pull its report.</p>
+          <p className="mt-1 max-w-xl text-sm text-[var(--d-muted)]">Hand each Executive Board their session code and chair code. Watch any room live, open its console, or pull its report.</p>
         </div>
         <div className="d-tray">
           <button onClick={onSetup} className="d-btn d-btn-sm !rounded-[0.7rem] bg-[var(--d-paper)] text-[var(--d-ink)]"><Wand2 size={13} /> Set up many</button>
@@ -195,13 +191,14 @@ export function Committees({ rooms, reload, onSetup }: { rooms: OrgRoom[]; reloa
                       </div>
                       <span className={cn("hidden w-fit rounded-full px-2 py-0.5 text-[9px] font-bold uppercase lg:inline", cls)}>{label}</span>
                       <span className="hidden text-sm font-bold lg:inline">{r.seats}<span className="text-[10px] font-medium text-[var(--d-muted)]"> · {r.chairs} EB</span></span>
-                      <button onClick={() => copy(r.code, "Session code")} className="hidden w-fit items-center gap-1.5 rounded-lg bg-[var(--d-ink)] px-2 py-1 font-mono text-xs font-bold tracking-[0.15em] text-white lg:flex" title="Copy session code">{r.code}<Copy size={11} className="opacity-50" /></button>
-                      <button onClick={() => copy(r.chairPassword, "Chair code")} className="hidden w-fit items-center gap-1.5 rounded-lg border border-[var(--d-line)] bg-[var(--d-bg)] px-2 py-1 font-mono text-xs font-bold tracking-[0.15em] lg:flex" title="Copy chair code">{r.chairPassword}<Copy size={11} className="opacity-50" /></button>
+                      <button onClick={() => copyCode(r.code, "session")} className="hidden w-fit items-center gap-1.5 rounded-lg bg-[var(--d-ink)] px-2 py-1 font-mono text-xs font-bold tracking-[0.15em] text-white lg:flex" title="Copy session code">{r.code}<Copy size={11} className="opacity-50" /></button>
+                      <button onClick={() => copyCode(r.chairPassword, "chair")} className="hidden w-fit items-center gap-1.5 rounded-lg border border-[var(--d-line)] bg-[var(--d-bg)] px-2 py-1 font-mono text-xs font-bold tracking-[0.15em] lg:flex" title="Copy chair code">{r.chairPassword}<Copy size={11} className="opacity-50" /></button>
                       <div className="col-span-3 flex flex-wrap items-center justify-end gap-2 lg:col-span-1">
                         <span className="mr-auto flex items-center gap-2 font-mono text-[11px] font-bold lg:hidden">{r.code} · {r.chairPassword} <span className={cn("rounded-full px-2 py-0.5 font-sans text-[9px] uppercase", cls)}>{label}</span></span>
                         <div className="d-tray">
                           <a href={`/chamber/org/${r.code}`} className="d-tool d-tool-sm !px-2.5" data-testid={`monitor-${r.code}`} title="Watch this committee live"><Eye size={13} /> Monitor</a>
-                          <button onClick={() => void open(r.code)} disabled={!!busy} className="d-tool d-tool-sm !px-2.5" title="Open the chair console as organizer">{busy === r.code ? <Spinner className="h-3 w-3" /> : <ArrowRight size={13} />} Console</button>
+                          <button onClick={() => void shareEbCodes({ short: r.short, code: r.code, chairPassword: r.chairPassword, event: r.event })} className="d-tool d-tool-sm !px-2.5" title="Send both codes to this committee's Executive Board (WhatsApp)"><Share2 size={13} /> Share</button>
+                          <button onClick={() => void open(r.code)} disabled={!!busy} className="d-tool d-tool-sm !px-2.5" title="Open the chair console as Secretariat General">{busy === r.code ? <Spinner className="h-3 w-3" /> : <ArrowRight size={13} />} Console</button>
                           <a href={`/chamber/r/${r.code}/report`} target="_blank" rel="noreferrer" className="d-tool d-tool-sm !px-2.5" title="Committee report"><FileBarChart size={13} /></a>
                           {r.canManage && <button onClick={() => void remove([r.code])} disabled={!!busy} className="d-tool d-tool-sm !px-2.5 !text-[var(--d-maroon)]" aria-label={`Delete ${r.short}`} title="Delete"><Trash2 size={13} /></button>}
                         </div>

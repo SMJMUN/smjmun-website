@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Clock3, Coffee, Pause, Play, RotateCcw, Square } from "lucide-react";
+import { Clock3, Coffee, Pause, Pencil, Play, RotateCcw, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtSec, motionLabel, presentSeats, seatName } from "@/lib/dais/derive";
-import { Flag, Popover } from "../ui";
+import { Flag, MinSec, Popover, SeatSearch } from "../ui";
 import { useIsModerator, useR } from "../ctx";
 import { useNow } from "../../_lib/store";
 import { useT } from "../../_lib/i18n";
@@ -36,6 +36,72 @@ export function ExtendPopover({ open, onClose, anchor }: { open: boolean; onClos
   );
 }
 
+/** Fix the motion that is already on the floor (name, topic, proposer, time). */
+export function EditMotionButton({ small }: { small?: boolean }) {
+  const { state, dispatch } = useR();
+  const ref = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const f = state.floor;
+  const m = f.k === "gsl" ? null : f.m;
+  const [name, setName] = useState("");
+  const [topic, setTopic] = useState("");
+  const [by, setBy] = useState<string | null>(null);
+  const [total, setTotal] = useState(0);
+  if (!m) return null;
+  const openIt = () => {
+    setName(m.name);
+    setTopic(m.topic);
+    setBy(m.by);
+    setTotal(m.total);
+    setOpen(true);
+  };
+  const timed = f.k !== "tour";
+  const save = () => {
+    const a: Record<string, unknown> = { type: "caucus.edit", topic, by };
+    if (m.type === "custom") a.name = name;
+    if (timed) a.total = total;
+    if (dispatch(a as never)) setOpen(false);
+  };
+  return (
+    <>
+      <button ref={ref} onClick={openIt} className={small ? "d-tool d-tool-sm !px-3" : "d-tool !px-4"} data-on={open} data-testid="motion-edit">
+        <Pencil size={small ? 12 : 14} /><span>Edit</span>
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} anchor={ref} className="w-[300px]" align="center">
+        <div className="mb-2 text-[10px] font-extrabold uppercase tracking-wider">Edit this motion</div>
+        {m.type === "custom" && (
+          <>
+            <label className="d-label">Motion name</label>
+            <input className="d-input mb-2 !py-1.5 text-sm" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+          </>
+        )}
+        {m.type !== "custom" && m.type !== "suspend" && (
+          <>
+            <label className="d-label">Agenda</label>
+            <input className="d-input mb-2 !py-1.5 text-sm" value={topic} maxLength={160} onChange={(e) => setTopic(e.target.value)} />
+          </>
+        )}
+        <label className="d-label">Proposed by</label>
+        {by ? (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border border-[var(--d-line)] bg-[var(--d-bg-2)] px-2.5 py-1.5">
+            <span className="flex-1 text-sm font-semibold">{seatName(state, by)}</span>
+            <button onClick={() => setBy(null)} className="text-[10px] font-bold text-[var(--d-muted)] hover:text-[var(--d-ink)]">CHANGE</button>
+          </div>
+        ) : (
+          <div className="mb-2"><SeatSearch placeholder="Type country name…" options={presentSeats(state).map((x) => ({ id: x.id, name: x.name, iso: x.iso }))} onPick={(id) => setBy(id)} below /></div>
+        )}
+        {timed && (
+          <>
+            <label className="d-label">{f.k === "custom" || f.k === "suspend" ? "Time (0 = no clock)" : "Total time"}</label>
+            <MinSec value={total} onChange={setTotal} />
+          </>
+        )}
+        <button onClick={save} className="d-btn d-btn-maroon d-btn-sm mt-3 w-full">Save</button>
+      </Popover>
+    </>
+  );
+}
+
 function ClockControls({ running }: { running: boolean }) {
   const { dispatch } = useR();
   const t = useT();
@@ -49,6 +115,7 @@ function ClockControls({ running }: { running: boolean }) {
       </button>
       <div className="d-tray" role="group" aria-label="Caucus">
         <button ref={ref} onClick={() => setOpen(true)} className="d-tool !px-4" data-on={open}><Clock3 size={15} /><span>{t("extend")}</span></button>
+        <EditMotionButton />
         <button onClick={() => dispatch({ type: "caucus.end" })} className="d-tool !px-4 !text-[var(--d-maroon)]"><Square size={14} /><span>{t("endCaucus")}</span></button>
       </div>
       <ExtendPopover open={open} onClose={() => setOpen(false)} anchor={ref} />
@@ -162,6 +229,7 @@ export function NoticeStage() {
               {run ? <Pause size={15} /> : <Play size={15} />} {run ? t("pause") : t("start")}
             </button>
           )}
+          <div className="d-tray"><EditMotionButton /></div>
           <button onClick={() => dispatch({ type: "caucus.end" })} className="d-btn d-btn-ink d-btn-lg">{f.k === "suspend" ? "Resume session" : "Back to the speakers' list"}</button>
         </div>
       )}

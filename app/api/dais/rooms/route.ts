@@ -5,6 +5,7 @@ import { forbidden, notFound, parseBody, route } from "@/lib/live-command/http";
 import { committeeIconFor, findCommittee, findCountry } from "@/lib/dais/countries";
 import { newRoomState } from "@/lib/dais/defaults";
 import { uid } from "@/lib/dais/engine";
+import { seatKey, wantedSeats } from "@/lib/dais/room-sync";
 import { newChairPassword, newRoomCode, requireOrganizer, roomsWhere, signToken } from "@/lib/dais/server";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +55,8 @@ export const POST = route(async (request) => {
       select: {
         id: true, name: true, abbreviation: true, agenda: true, conferenceId: true, portfolios: true, vetoPortfolios: true,
         defaultSpeakingTimeSec: true, substantiveAbstain: true,
-        participants: { where: { portfolio: { not: null }, eligibility: { not: "EXCLUDED" } }, select: { portfolio: true, category: true } },
+        conference: { select: { title: true } },
+        participants: { where: { eligibility: { not: "EXCLUDED" } }, select: { firstName: true, lastName: true, institution: true, portfolio: true, category: true } },
         staff: { where: { role: "CHAIRPERSON" }, select: { name: true, email: true } },
       },
     });
@@ -69,21 +71,21 @@ export const POST = route(async (request) => {
       icon: preset?.icon ?? "un",
       topic: c.agenda ?? "",
     };
-    // Allocated portfolios first; fall back to the committee's permitted list.
-    const names = [...new Set(c.participants.map((p) => p.portfolio!).filter(Boolean))];
-    const list = names.length ? names : c.portfolios;
-    const observers = new Set(c.participants.filter((p) => p.category !== "DELEGATE").map((p) => p.portfolio));
-    for (const n of list.slice(0, 400)) {
-      const k = findCountry(n);
-      state.seats.push({ id: uid("s"), name: k?.name ?? n, iso: k?.iso ?? null, observer: observers.has(n) && !c.participants.some((p) => p.portfolio === n && p.category === "DELEGATE") });
+    state.event = c.conference.title.slice(0, 80);
+    for (const x of wantedSeats(c.participants, c.portfolios).slice(0, 400)) {
+      const k = findCountry(x.name);
+      const seat: (typeof state.seats)[number] = { id: uid("s"), name: k?.name ?? x.name, iso: k?.iso ?? null, observer: x.observer };
+      if (x.person) seat.person = x.person;
+      if (x.school) seat.school = x.school;
+      state.seats.push(seat);
     }
     state.chairs = c.staff.slice(0, 12).map((s) => ({ id: uid("c"), name: s.name || s.email.split("@")[0] }));
     state.gsl.sec = Math.min(600, Math.max(15, c.defaultSpeakingTimeSec || 90));
     state.settings.voting.abstain = c.substantiveAbstain;
     if (c.vetoPortfolios.length) {
-      const set = new Set(c.vetoPortfolios.map((n) => findCountry(n)?.name ?? n));
+      const set = new Set(c.vetoPortfolios.map(seatKey));
       state.settings.voting.veto = "custom";
-      state.settings.voting.vetoCustom = state.seats.filter((x) => set.has(x.name)).map((x) => x.id);
+      state.settings.voting.vetoCustom = state.seats.filter((x) => set.has(seatKey(x.name))).map((x) => x.id);
     } else if (preset?.short === "UNSC") state.settings.voting.veto = "p5";
   }
 

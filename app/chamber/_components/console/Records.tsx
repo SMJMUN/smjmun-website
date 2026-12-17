@@ -134,9 +134,9 @@ const Line = ({ left, right }: { left: string; right: string }) => (
 
 const STATUS_TEXT: Record<string, [string, string]> = {
   draft: ["Draft — not sent", "bg-[var(--d-bg-2)] text-[var(--d-muted)]"],
-  submitted: ["Sent to the organizer for approval", "bg-[var(--d-gold-soft)] text-[var(--d-gold-2)]"],
-  approved: ["Approved by the organizer", "bg-[var(--d-gold)] text-white"],
-  returned: ["Returned by the organizer", "bg-[var(--d-maroon-soft)] text-[var(--d-maroon)]"],
+  submitted: ["Sent to the Secretariat General for approval", "bg-[var(--d-gold-soft)] text-[var(--d-gold-2)]"],
+  approved: ["Approved by the Secretariat General", "bg-[var(--d-gold)] text-white"],
+  returned: ["Returned by the Secretariat General", "bg-[var(--d-maroon-soft)] text-[var(--d-maroon)]"],
 };
 
 export function AwardsView() {
@@ -334,7 +334,7 @@ function Winners({ sent }: { sent: boolean }) {
               <SeatSearch below className="min-w-[180px] flex-1" placeholder="Winner's delegation…" options={state.seats.map((x) => ({ id: x.id, name: x.name, iso: x.iso, hint: rankOf.get(x.id) ? `#${rankOf.get(x.id)}` : undefined }))} onPick={setSeat} />
             )}
           </div>
-          <textarea className="d-input mt-2 min-h-[52px] text-xs" value={remark} onChange={(e) => setRemark(e.target.value)} maxLength={1000} placeholder="Remark for the organizer — why this delegate (letters and numbers both fine)" aria-label="Winner remark" />
+          <textarea className="d-input mt-2 min-h-[52px] text-xs" value={remark} onChange={(e) => setRemark(e.target.value)} maxLength={1000} placeholder="Remark for the Secretariat General — why this delegate (letters and numbers both fine)" aria-label="Winner remark" />
           <div className="mt-2 flex justify-end gap-2">
             <button onClick={add} disabled={!seat || (award === "__custom" && !custom.trim())} className="d-btn d-btn-ink d-btn-sm" data-testid="winner-add"><Plus size={11} /> Add winner</button>
           </div>
@@ -342,13 +342,13 @@ function Winners({ sent }: { sent: boolean }) {
       )}
       <div className="mt-3 flex justify-end gap-2">
         {!sent ? (
-          <button onClick={() => confirm("Send the winners and final marks to the organizer for approval? Marks are locked once sent.") && dispatch({ type: "awards.submit" })} disabled={!aw.noms.length} className="d-btn d-btn-maroon" data-testid="awards-submit"><Send size={13} /> Send to organizer for approval</button>
+          <button onClick={() => confirm("Send the winners and final marks to the Secretariat General for approval? Marks are locked once sent.") && dispatch({ type: "awards.submit" })} disabled={!aw.noms.length} className="d-btn d-btn-maroon" data-testid="awards-submit"><Send size={13} /> Send to Secretariat General for approval</button>
         ) : aw.status === "approved" ? (
           <span className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--d-gold-2)]"><CheckCircle2 size={14} /> Approved
             <a href={`/chamber/r/${code}/certificates`} target="_blank" rel="noreferrer" className="d-btn d-btn-gold d-btn-sm" data-testid="open-certs">Certificates</a>
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-xs text-[var(--d-muted)]"><Undo2 size={12} /> Waiting for the organizer. They can return it to you for changes.</span>
+          <span className="inline-flex items-center gap-1 text-xs text-[var(--d-muted)]"><Undo2 size={12} /> Waiting for the Secretariat General. They can return it to you for changes.</span>
         )}
       </div>
     </div>

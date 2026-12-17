@@ -271,7 +271,7 @@ function parseMotion(s: RoomState, raw: unknown, now: number): Motion {
     at: now,
   };
   if (type === "mod") {
-    if (!m.topic) fail("A moderated caucus needs a topic.");
+    if (!m.topic) fail("A moderated caucus needs an agenda.");
     if (m.total < 10 || m.per < 5) fail("Set a total time and a speaking time.");
     if (m.per > m.total) fail("Speaking time cannot be longer than the total time.");
   }
@@ -455,7 +455,7 @@ const MODERATOR_ONLY = /^(q\.|sp\.|gsl\.|aside\.|rtr\.|motion\.|caucus\.|clock\.
 
 export function checkPermission(s: RoomState, a: Action, actor: Actor) {
   if (actor.kind === "system") return;
-  if (a.type === "awards.review" && !(actor.kind === "chair" && actor.organizer)) fail("Only the organizer can approve awards.", "FORBIDDEN");
+  if (a.type === "awards.review" && !(actor.kind === "chair" && actor.organizer)) fail("Only the Secretariat General can approve awards.", "FORBIDDEN");
   if (actor.kind === "advisor") fail("Faculty advisors have a view-only seat.", "FORBIDDEN");
   if (actor.kind === "delegate") {
     const m = s.members[actor.member];
@@ -608,7 +608,8 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       if (!presentSeats(s).length) fail("Mark at least 1 delegate present.");
       if (s.phase === "rollcall" || s.phase === "setup") {
         s.phase = "live";
-        if (!s.segs.length) openSeg(s, "gsl", "General Speakers' List", null, now);
+        const last = s.segs[s.segs.length - 1];
+        if (!last || last.end != null || (last.day ?? 1) !== s.day) openSeg(s, "gsl", "General Speakers' List", null, now);
       }
       if (!s.moderator && actor.kind === "chair") s.moderator = actor.chair;
       return;
@@ -815,13 +816,53 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     case "caucus.extend": {
       const ms = num(a.sec, -3600, 3600, "Time") * 1000;
       const f = s.floor;
-      if (f.k === "mod") f.total.dur = Math.max(0, f.total.dur + ms);
-      else if (f.k === "unmod" || f.k === "cotw") f.timer.dur = Math.max(0, f.timer.dur + ms);
+      if (f.k === "mod") {
+        f.total.dur = Math.max(0, f.total.dur + ms);
+        // A speaker whose slot was clipped to the caucus time left gets the
+        // new time too (up to their full speaking time).
+        const cur = f.list.cur;
+        if (cur) {
+          const full = f.list.sec * 1000 + cur.extra;
+          const fit = elapsed(cur.timer, now) + Math.max(0, remaining(f.total, now));
+          cur.timer.dur = Math.max(1000, Math.min(full, fit));
+        }
+      } else if (f.k === "unmod" || f.k === "cotw") f.timer.dur = Math.max(0, f.timer.dur + ms);
       else if ((f.k === "custom" || f.k === "suspend") && f.timer) f.timer.dur = Math.max(0, f.timer.dur + ms);
       else fail("Nothing to extend.");
       if (f.k !== "gsl" && f.k !== "tour") {
         const m = f.m;
         m.total = Math.max(0, m.total + ms / 1000);
+      }
+      return;
+    }
+    case "caucus.edit": {
+      // Fix a motion that is already on the floor (wrong name, topic,
+      // proposer or time) without raising it again, so the report keeps one
+      // entry for it.
+      const f = s.floor;
+      if (f.k === "gsl") fail("No motion is on the floor.");
+      if (f.k === "gsl") return;
+      const m = f.m;
+      if (a.name !== undefined && m.type === "custom") m.name = optStr(a.name, 120);
+      if (a.topic !== undefined) m.topic = optStr(a.topic, 160);
+      if (a.by !== undefined) m.by = a.by ? seatOf(s, a.by).id : null;
+      if (a.total !== undefined && f.k !== "tour") {
+        const total = num(a.total, 0, 6 * 3600, "Total time");
+        if ((f.k === "mod" || f.k === "unmod" || f.k === "cotw") && total < 10) fail("Set a total time.");
+        m.total = total;
+        if (f.k === "mod") f.total.dur = total * 1000;
+        else if (f.k === "unmod" || f.k === "cotw") f.timer.dur = total * 1000;
+        else if (total === 0) f.timer = null;
+        else if (f.timer) f.timer.dur = total * 1000;
+        else f.timer = newTimer(total * 1000);
+      }
+      const e = s.log.find((x) => x.t === "motion" && x.id === m.id) as Extract<LogEntry, { t: "motion" }> | undefined;
+      if (e) Object.assign(e, { title: motionLabel(s, m), by: m.by, detail: describeMotion(s, m), total: m.total, topic: m.topic });
+      const seg = s.segs.find((x) => x.motion === m.id);
+      if (seg) {
+        const title = motionLabel(s, m);
+        seg.title = m.topic ? `${title} · ${m.topic}` : title;
+        seg.by = m.by;
       }
       return;
     }
@@ -1147,7 +1188,24 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     case "day.set": {
       const d = num(a.day, 1, 14, "Day");
       if (d === s.day) return;
+      const firstVisit = d > s.day && !s.segs.some((x) => x.day === d);
       s.day = d;
+      if (firstVisit && (s.phase === "live" || s.phase === "ended")) {
+        // A new conference day starts fresh: motions left on the floor lapse,
+        // the floor returns to the speakers' list and the roll is called again.
+        for (const m of s.motions) {
+          const e = s.log.find((x) => x.t === "motion" && x.id === m.id) as Extract<LogEntry, { t: "motion" }> | undefined;
+          if (e) e.outcome = "withdrawn";
+        }
+        s.motions = [];
+        leaveFloor(s, now);
+        finishAside(s, now);
+        s.floor = { k: "gsl" };
+        closeSeg(s, now);
+        s.att = {};
+        s.phase = "rollcall";
+        return;
+      }
       if (s.phase === "live") openSeg(s, s.floor.k, s.floor.k === "gsl" ? "General Speakers' List" : "Debate", null, now);
       return;
     }
@@ -1315,7 +1373,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       return;
     case "awards.lock": {
       const sent = s.awards.status === "submitted" || s.awards.status === "approved";
-      if (!a.on && sent) fail("The awards have been sent for approval. Ask the organizer to return them first.");
+      if (!a.on && sent) fail("The awards have been sent for approval. Ask the Secretariat General to return them first.");
       s.awards.locked = !!a.on;
       return;
     }
@@ -1366,7 +1424,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     case "announce.set": {
       const text = str(a.text, 500, "Message");
       if (!text) fail("Write the announcement.");
-      const from = actor.kind === "system" ? optStr(a.from, 80) || "Organizers" : s.chairs.find((c) => actor.kind === "chair" && c.id === actor.chair)?.name ?? "Chair";
+      const from = actor.kind === "system" ? optStr(a.from, 80) || "Secretariat General" : s.chairs.find((c) => actor.kind === "chair" && c.id === actor.chair)?.name ?? "Chair";
       s.announce = { id: id(a.id, "announcement id"), text, from, at: now, acks: [] };
       return;
     }
@@ -1377,7 +1435,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       if (!an || an.id !== a.id) return; // already replaced or cleared
       an.acks ??= [];
       if (an.acks.some((x) => x.chair === ch.chair)) return;
-      const name = ch.organizer ? "Organizer" : s.chairs.find((c) => c.id === ch.chair)?.name ?? "Chair";
+      const name = ch.organizer ? "Secretariat General" : s.chairs.find((c) => c.id === ch.chair)?.name ?? "Chair";
       an.acks.push({ chair: ch.chair, name, at: now });
       return;
     }
@@ -1389,7 +1447,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     case "mic.on": {
       if (actor.kind !== "chair") return fail("Only a chair can turn on the room mic.", "FORBIDDEN");
       const ch = actor;
-      const name = ch.organizer ? "Organizer" : s.chairs.find((c) => c.id === ch.chair)?.name ?? "Chair";
+      const name = ch.organizer ? "Secretariat General" : s.chairs.find((c) => c.id === ch.chair)?.name ?? "Chair";
       s.mic = { on: true, by: name, at: now, req: null };
       return;
     }
@@ -1400,7 +1458,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     case "mic.request":
       // organizers ask through the server (system actor); chairs decide
       if (actor.kind !== "system" && !(actor.kind === "chair" && actor.organizer)) fail("Only organizers can ask to listen.", "FORBIDDEN");
-      if (!s.mic.on) s.mic.req = { by: optStr(a.by, 80) || "Organizer", at: now };
+      if (!s.mic.on) s.mic.req = { by: optStr(a.by, 80) || "Secretariat General", at: now };
       return;
     case "mic.decline":
       if (actor.kind !== "chair") fail("Only a chair can answer.", "FORBIDDEN");

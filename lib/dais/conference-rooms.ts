@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { committeeIconFor, findCommittee, findCountry } from "./countries";
 import { newRoomState } from "./defaults";
 import { uid } from "./engine";
+import { memberName, planRoomSeatSync, seatKey, wantedSeats } from "./room-sync";
 import { applyActions, loadRoom, newChairPassword, newRoomCode } from "./server";
 import type { RoomState } from "./types";
 
@@ -13,9 +14,10 @@ import type { RoomState } from "./types";
  * school, the committee's chairs, agenda, speaking time and veto holders.
  *
  * Running it again on a committee that already has a room UPDATES that room:
- * newly allotted countries are added and names/schools refreshed. Seats are
- * never removed (a session may be running); seats no longer in the allotment
- * are reported so the organizer can decide.
+ * newly allotted countries are added, names/schools refreshed, and seats no
+ * longer in the allotment are removed if the room is still in setup (or the
+ * seat has no session activity). Active-session seats with records are kept
+ * and reported as stale so the organizer can decide.
  */
 
 type Member = Pick<LcParticipant, "firstName" | "lastName" | "institution" | "portfolio" | "category">;
@@ -29,27 +31,12 @@ export interface RoomOutcome {
   created: boolean;
   seats: number;
   added: string[];
+  removed: string[];
   updated: number;
-  /** seats in the room that no delegate in the allotment holds */
+  /** seats in the room that no delegate in the allotment holds (kept because session has records) */
   stale: string[];
   /** placed in the committee but with no country yet: no seat for them */
   noCountry: string[];
-}
-
-const key = (s: string) => (findCountry(s)?.name ?? s).trim().toLowerCase();
-const person = (p: Member) => `${p.firstName} ${p.lastName}`.trim();
-
-function wantedSeats(c: CommitteeRow) {
-  const allotted = c.participants.filter((p) => p.portfolio);
-  const seats = allotted.map((p) => ({
-    name: findCountry(p.portfolio!)?.name ?? p.portfolio!,
-    person: person(p).slice(0, 80) || undefined,
-    school: p.institution?.slice(0, 120) || undefined,
-    observer: p.category === "PRESS",
-  }));
-  // Nobody placed in the committee at all: start from its country list.
-  if (!c.participants.length) for (const n of c.portfolios) seats.push({ name: findCountry(n)?.name ?? n, person: undefined, school: undefined, observer: false });
-  return seats;
 }
 
 export async function loadConferenceCommittees(conferenceId: string, committeeIds?: string[]) {
@@ -69,7 +56,7 @@ function buildState(c: CommitteeRow, event: string): RoomState {
   const preset = findCommittee(short) ?? findCommittee(c.name);
   state.committee = { short: short.slice(0, 60), full: (c.abbreviation ? c.name : preset?.full ?? "").slice(0, 120), icon: committeeIconFor(preset?.icon ?? "un", short), topic: (c.agenda ?? "").slice(0, 200) };
   state.event = event.slice(0, 80);
-  for (const x of wantedSeats(c).slice(0, 400)) {
+  for (const x of wantedSeats(c.participants, c.portfolios).slice(0, 400)) {
     const seat: RoomState["seats"][number] = { id: uid("s"), name: x.name.slice(0, 80), iso: findCountry(x.name)?.iso ?? null, observer: x.observer };
     if (x.person) seat.person = x.person;
     if (x.school) seat.school = x.school;
@@ -79,9 +66,9 @@ function buildState(c: CommitteeRow, event: string): RoomState {
   state.gsl.sec = Math.min(600, Math.max(15, c.defaultSpeakingTimeSec || 90));
   state.settings.voting.abstain = c.substantiveAbstain;
   if (c.vetoPortfolios.length) {
-    const v = new Set(c.vetoPortfolios.map(key));
+    const v = new Set(c.vetoPortfolios.map(seatKey));
     state.settings.voting.veto = "custom";
-    state.settings.voting.vetoCustom = state.seats.filter((s) => v.has(key(s.name))).map((s) => s.id);
+    state.settings.voting.vetoCustom = state.seats.filter((s) => v.has(seatKey(s.name))).map((s) => s.id);
   } else if (preset?.short === "UNSC") state.settings.voting.veto = "p5";
   return state;
 }
@@ -100,7 +87,7 @@ export async function createOrUpdateRooms(opts: { conferenceId: string; committe
   const out: RoomOutcome[] = [];
   for (const c of committees) {
     const short = c.abbreviation || c.name;
-    const noCountry = c.participants.filter((p) => !p.portfolio && p.category !== "PRESS").map(person);
+    const noCountry = c.participants.filter((p) => !p.portfolio && p.category !== "PRESS").map(memberName);
     const have = roomOf.get(c.id);
 
     if (!have) {
@@ -126,41 +113,32 @@ export async function createOrUpdateRooms(opts: { conferenceId: string; committe
         }
       }
       if (!made) throw new Error("Could not allocate a session code.");
-      out.push({ committeeId: c.id, short, ...made, created: true, seats: state.seats.length, added: state.seats.map((s) => s.name), updated: 0, stale: [], noCountry });
+      out.push({ committeeId: c.id, short, ...made, created: true, seats: state.seats.length, added: state.seats.map((s) => s.name), removed: [], updated: 0, stale: [], noCountry });
       continue;
     }
 
     if (!opts.update) {
-      out.push({ committeeId: c.id, short, ...have, created: false, seats: 0, added: [], updated: 0, stale: [], noCountry });
+      out.push({ committeeId: c.id, short, ...have, created: false, seats: 0, added: [], removed: [], updated: 0, stale: [], noCountry });
       continue;
     }
     const room = await loadRoom(have.code);
     const s = room.state;
-    const want = wantedSeats(c);
-    const bySeat = new Map(s.seats.map((x) => [key(x.name), x]));
-    const actions: { type: string; [k: string]: unknown }[] = [];
-    const add = want.filter((w) => !bySeat.has(key(w.name)));
-    if (add.length) actions.push({ type: "seats.add", seats: add.map((w) => ({ id: uid("s"), ...w })) });
-    let updated = 0;
-    for (const w of want) {
-      const seat = bySeat.get(key(w.name));
-      if (!seat || !w.person) continue;
-      if ((seat.person ?? "") !== w.person || (seat.school ?? "") !== (w.school ?? "")) {
-        actions.push({ type: "seat.person", id: seat.id, person: w.person, school: w.school ?? "" });
-        updated++;
-      }
-    }
-    const allotted = new Set(c.participants.filter((p) => p.portfolio).map((p) => key(p.portfolio!)));
-    const stale = allotted.size ? s.seats.filter((x) => !allotted.has(key(x.name))).map((x) => x.name) : [];
+    const want = wantedSeats(c.participants, c.portfolios);
+    const sync = planRoomSeatSync({
+      state: s,
+      want,
+      vetoPortfolios: c.vetoPortfolios,
+      allowPrune: c.participants.length > 0 || c.portfolios.length > 0,
+    });
     let seats = s.seats.length;
-    if (actions.length) {
-      const res = await applyActions(have.code, null, actions as never, { system: true });
+    if (sync.actions.length) {
+      const res = await applyActions(have.code, null, sync.actions as never, { system: true });
       if (res.error) throw new Error(`${short}: ${res.error.message}`);
       seats = res.state.seats.length;
     }
     // keep the link to the conference even for rooms imported one by one earlier
     await db.daisRoom.updateMany({ where: { code: have.code, conferenceId: null }, data: { conferenceId: opts.conferenceId } });
-    out.push({ committeeId: c.id, short, ...have, created: false, seats, added: add.map((a) => a.name), updated, stale, noCountry });
+    out.push({ committeeId: c.id, short, ...have, created: false, seats, added: sync.added, removed: sync.removed, updated: sync.updated, stale: sync.stale, noCountry });
   }
   return out;
 }
@@ -178,7 +156,7 @@ export async function conferenceRooms(conferenceId: string) {
   const extra = ids.length
     ? await db.$queryRaw<{ code: string; seats: number; named: number }[]>`
         SELECT code, COALESCE(jsonb_array_length(state->'seats'), 0)::int AS seats,
-               (SELECT count(*) FROM jsonb_array_elements(state->'seats') e WHERE e ? 'person')::int AS named
+               (SELECT count(*) FROM jsonb_array_elements(state->'seats') e WHERE COALESCE(e->>'person', '') <> '')::int AS named
           FROM "DaisRoom" WHERE code = ANY(${ids})`
     : [];
   const by = new Map(extra.map((x) => [x.code, x]));

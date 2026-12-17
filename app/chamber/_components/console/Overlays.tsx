@@ -93,7 +93,7 @@ export function ModeratorMenu() {
   const [open, setOpen] = useState(false);
   if (actor.kind !== "chair") return null;
   const mine = state.moderator === actor.chair || (!state.moderator && actor.organizer);
-  const modName = state.chairs.find((c) => c.id === state.moderator)?.name ?? (state.moderator === "org" ? "Organizer" : undefined);
+  const modName = state.chairs.find((c) => c.id === state.moderator)?.name ?? (state.moderator === "org" ? "Secretariat General" : undefined);
   return (
     <>
       <button ref={ref} onClick={() => setOpen(true)} className={cn("flex h-8 items-center gap-1.5 rounded-[0.7rem] px-3 text-[11px] font-bold", mine ? "bg-[var(--d-maroon)] text-white" : "bg-[var(--d-paper)] text-[var(--d-ink)]")} data-tour="moderator">

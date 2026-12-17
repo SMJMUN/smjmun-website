@@ -233,7 +233,7 @@ export async function requireOrganizer() {
   if (!a) {
     const { currentAccess } = await import("@/lib/live-command/access");
     if (!(await currentAccess())) throw unauthorized();
-    throw forbidden("Only SMJMUN organizers, committee heads and chairs can set up committees.");
+    throw forbidden("Only the SMJMUN Secretariat, committee heads and chairs can set up committees.");
   }
   return a;
 }

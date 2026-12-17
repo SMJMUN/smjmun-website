@@ -96,7 +96,7 @@ export function ChatBody({ onClose, unreadApi, embedded }: { onClose?: () => voi
 
   const titleOf = (t: string) => {
     if (t === "all") return { name: "Everyone", sub: "Everyone in the room" };
-    if (t === "org") return { name: "Organizer desk", sub: "Private between the chairs and the conference organizers" };
+    if (t === "org") return { name: "Secretariat General", sub: "Private between the chairs and the Secretariat General" };
     if (t.startsWith("g:")) {
       const g = state.groups.find((x) => x.id === t.slice(2));
       return { name: g?.name ?? "Group", sub: `${g?.members.length ?? 0} members` };
@@ -120,7 +120,7 @@ export function ChatBody({ onClose, unreadApi, embedded }: { onClose?: () => voi
       </div>
       <ul className="d-scroll min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
         <ThreadRow active={thread === "all"} onClick={() => setThread("all")} name="Everyone" sub={lastByThread.get("all")?.body || "Everyone in the room"} icon={<Megaphone size={14} />} unread={unreadApi.unread.all} />
-        {isChair && <ThreadRow active={thread === "org"} onClick={() => setThread("org")} name="Organizer desk" sub={lastByThread.get("org")?.body || "Message the conference organizers"} icon={<Building2 size={14} />} unread={unreadApi.unread.org} testId="thread-org" />}
+        {isChair && <ThreadRow active={thread === "org"} onClick={() => setThread("org")} name="Secretariat General" sub={lastByThread.get("org")?.body || "Message the Secretariat General"} icon={<Building2 size={14} />} unread={unreadApi.unread.org} testId="thread-org" />}
         {groups.map((g) => (
           <ThreadRow key={g.id} active={thread === groupThread(g.id)} onClick={() => setThread(groupThread(g.id))} name={g.name} sub={lastByThread.get(groupThread(g.id))?.body || `${g.members.length} members`} initials={g.name} unread={unreadApi.unread[groupThread(g.id)]} />
         ))}

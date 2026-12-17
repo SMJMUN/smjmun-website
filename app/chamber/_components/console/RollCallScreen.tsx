@@ -37,11 +37,11 @@ export function TopicEditor({ dark = true, className }: { dark?: boolean; classN
     <button
       onClick={() => { setV(topic); setEdit(true); }}
       className={cn("group mt-1 block w-full min-w-0 text-left text-[11px] leading-snug", className)}
-      title={topic ? `${topic}\n\nClick to change topic` : "Add a topic"}
+      title={topic ? `${topic}\n\nClick to change the agenda` : "Add the agenda"}
     >
       <span className="line-clamp-3 break-words">
-        <span className={cn("font-semibold", dark ? "text-[var(--d-gold)]" : "text-[var(--d-gold-2)]")}>Topic: </span>
-        <span className={dark ? "text-[var(--d-side-muted)]" : "text-[var(--d-muted)]"}>{topic || "Add a topic"}</span>
+        <span className={cn("font-semibold", dark ? "text-[var(--d-gold)]" : "text-[var(--d-gold-2)]")}>Agenda: </span>
+        <span className={dark ? "text-[var(--d-side-muted)]" : "text-[var(--d-muted)]"}>{topic || "Add the agenda"}</span>
         <Pencil size={10} className="ml-1 inline-block align-[-1px] opacity-0 transition group-hover:opacity-60" />
       </span>
     </button>

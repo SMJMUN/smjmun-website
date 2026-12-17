@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { invalidateAccessCache } from "@/lib/live-command/access";
 import { badRequest, parseBody, route } from "@/lib/live-command/http";
+import { ensureChamberConferenceForEvent } from "@/lib/dais/chamber-conferences";
 import { findCommittee } from "@/lib/dais/countries";
 import { newRoomState } from "@/lib/dais/defaults";
 import { apply, EngineError, uid } from "@/lib/dais/engine";
@@ -37,6 +39,7 @@ export const POST = route(async (request) => {
   const body = await parseBody(request, schema);
   const sys = { kind: "system" as const };
   const created: { short: string; code: string; chairPassword: string; seats: number }[] = [];
+  const roomIds: string[] = [];
   for (const c of body.committees) {
     let state: RoomState = newRoomState();
     const preset = findCommittee(c.short);
@@ -62,8 +65,9 @@ export const POST = route(async (request) => {
             title: [state.committee.short, state.committee.topic].filter(Boolean).join(" · ").slice(0, 200),
             state: state as unknown as Prisma.InputJsonValue,
           },
-          select: { code: true, chairPassword: true },
+          select: { id: true, code: true, chairPassword: true },
         });
+        roomIds.push(room.id);
         created.push({ short: state.committee.short, code: room.code, chairPassword: room.chairPassword, seats: state.seats.length });
         done = true;
       } catch (e) {
@@ -72,5 +76,15 @@ export const POST = route(async (request) => {
     }
     if (!done) throw new Error("Could not allocate a session code.");
   }
-  return { created };
+  let conferenceId: string | null = null;
+  if (body.event.trim()) {
+    const conf = await ensureChamberConferenceForEvent({
+      event: body.event.trim(),
+      ownerEmail: a.user.email,
+      roomIds,
+    });
+    conferenceId = conf?.id ?? null;
+    invalidateAccessCache();
+  }
+  return { created, conferenceId };
 });

@@ -53,8 +53,9 @@ export function Overview({ onSetup }: { onSetup: () => void }) {
   const [rooms, setRooms] = useState<LiveRoom[] | null>(null);
   const [at, setAt] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [review, setReview] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"active" | "all">("active");
+  const [pick, setFilter] = useState<"active" | "all" | null>(null);
   const [event, setEvent] = useState<string>("");
 
   const load = useCallback(async () => {
@@ -63,8 +64,11 @@ export function Overview({ onSetup }: { onSetup: () => void }) {
       const r = await daisFetch<{ rooms: LiveRoom[]; now: number }>("/api/dais/org/overview");
       setRooms(r.rooms);
       setAt(r.now);
+      setLoadError("");
     } catch (e) {
-      toast((e as Error).message, "error");
+      const msg = (e as Error).message || "Could not load committees.";
+      setLoadError(msg);
+      toast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -82,9 +86,13 @@ export function Overview({ onSetup }: { onSetup: () => void }) {
 
   const events = useMemo(() => [...new Set((rooms ?? []).map((r) => r.event).filter(Boolean))], [rooms]);
   const inEvent = useMemo(() => (rooms ?? []).filter((r) => !event || r.event === event), [rooms, event]);
-  const shown = useMemo(() => inEvent.filter((r) => filter === "all" || r.live.phase === "live" || r.live.phase === "rollcall" || r.live.awards === "submitted"), [inEvent, filter]);
-  const pendingAwards = inEvent.filter((r) => r.live.awards === "submitted" && r.canApprove);
   const active = inEvent.filter((r) => r.live.phase === "live" || r.live.phase === "rollcall");
+  // Until the organizer picks a view: show what is in session, or every room
+  // when nothing has started yet (new committees must not look missing).
+  const filter = pick ?? (active.length ? "active" : "all");
+  const shown = useMemo(() => inEvent.filter((r) => filter === "all" || r.live.phase === "live" || r.live.phase === "rollcall" || r.live.awards === "submitted"), [inEvent, filter]);
+  const hidden = inEvent.length - shown.length;
+  const pendingAwards = inEvent.filter((r) => r.live.awards === "submitted" && r.canApprove);
   const kpi = {
     live: active.length,
     present: active.reduce((a, r) => a + r.live.present, 0),
@@ -141,7 +149,13 @@ export function Overview({ onSetup }: { onSetup: () => void }) {
 
       <Broadcast rooms={inEvent} onSent={load} />
 
-      {rooms === null ? (
+      {rooms === null && loadError ? (
+        <div className="d-deck p-10 text-center">
+          <p className="text-sm font-semibold text-[var(--d-ink)]">Could not load committees</p>
+          <p className="mt-1 text-xs text-[var(--d-muted)]">{loadError}</p>
+          <button onClick={() => void load()} className="d-btn d-btn-maroon mt-4">Retry</button>
+        </div>
+      ) : rooms === null ? (
         <PageLoader label="Loading committees" />
       ) : rooms.length === 0 ? (
         <div className="d-deck p-10 text-center">
@@ -153,6 +167,11 @@ export function Overview({ onSetup }: { onSetup: () => void }) {
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((r) => <LiveCard key={r.code} r={r} now={at} onReview={() => setReview(r.code)} />)}
+          {filter === "active" && hidden > 0 && (
+            <button onClick={() => setFilter("all")} className="d-deck flex items-center justify-center !p-4 text-sm font-bold text-[var(--d-maroon)] hover:ring-1 hover:ring-[var(--d-gold)]" data-testid="show-not-started">
+              + {hidden} committee{hidden === 1 ? "" : "s"} not in session · Show all
+            </button>
+          )}
         </div>
       )}
       <AwardsReview code={review} onClose={() => setReview(null)} onDone={load} />
@@ -339,7 +358,7 @@ function AwardsReview({ code, onClose, onDone }: { code: string | null; onClose:
               </div>
             </>
           ) : (
-            <p className="mt-4 text-xs text-[var(--d-muted)]">Only the conference organizer can approve these.</p>
+            <p className="mt-4 text-xs text-[var(--d-muted)]">Only the Secretariat General can approve these.</p>
           )}
         </div>
       )}

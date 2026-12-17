@@ -46,6 +46,10 @@ const ok = (c: unknown, m: string) => { console.log(c ? "ok  " : "FAIL", m); if 
     await db.daisRecChunk.create({ data: { recordingId: stale.id, seq: 0, bytes: Buffer.from("zz") } });
     await sweepStale();
     ok((await db.daisRecording.findUnique({ where: { id: stale.id } }))?.status === "saved", "abandoned recording auto-saved");
+    const old = await db.daisRecording.create({ data: { roomId: file.id, day: 2, mime: "audio/webm", startedAt: new Date(Date.now() - 5 * 3600_000) } });
+    await db.daisRecChunk.create({ data: { recordingId: old.id, seq: 0, bytes: Buffer.from("yy") } });
+    await sweepStale();
+    ok((await db.daisRecording.findUnique({ where: { id: old.id } }))?.status === "saved", "recording running past the time limit is closed and saved");
   } finally {
     await db.daisRoom.delete({ where: { id: file.id } });
     await db.lcConference.delete({ where: { id: conf.id } });

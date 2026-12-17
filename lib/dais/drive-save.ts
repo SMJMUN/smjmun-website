@@ -15,6 +15,8 @@ export async function folderPartsFor(room: Pick<RoomRow, "conferenceId" | "state
 }
 
 const STALE_MS = 3 * 60_000;
+/** A recording nobody stopped is closed and saved after this long (DAIS_MAX_RECORDING_HOURS, default 4). */
+export const maxRecordingMs = () => Math.min(12, Math.max(0.5, Number(process.env.DAIS_MAX_RECORDING_HOURS) || 4)) * 3600_000;
 const extOf = (mime: string) => (/ogg/.test(mime) ? "ogg" : /mp4|aac/.test(mime) ? "m4a" : "webm");
 
 /** Join a recording's chunks and put the file in Drive. Chunks are kept until it works. */
@@ -47,7 +49,10 @@ export async function finalizeRecording(id: string): Promise<{ ok: boolean; erro
 /** Recordings whose laptop vanished (closed lid, lost Wi-Fi): save what we have. */
 export async function sweepStale(max = 2) {
   if (!driveEnabled()) return;
-  const stale = await db.daisRecording.findMany({ where: { status: "recording", lastChunkAt: { lt: new Date(Date.now() - STALE_MS) } }, select: { id: true }, take: max });
+  const stale = await db.daisRecording.findMany({
+    where: { status: "recording", OR: [{ lastChunkAt: { lt: new Date(Date.now() - STALE_MS) } }, { startedAt: { lt: new Date(Date.now() - maxRecordingMs() - 2 * 60_000) } }] },
+    select: { id: true }, take: max,
+  });
   for (const s of stale) await finalizeRecording(s.id);
 }
 
@@ -68,7 +73,9 @@ export async function savePapers(room: RoomRow): Promise<{ saved: number; alread
   }
   for (const it of items) {
     const key = `paper:${room.id}:${it.docId}:${it.variant}:${it.file ?? "link"}`;
-    if (await db.daisDriveItem.findUnique({ where: { key } })) { out.already++; continue; }
+    // claim the paper first so two submissions at once cannot upload it twice
+    const claimed = await db.daisDriveItem.create({ data: { key, driveId: "pending" } }).then(() => true, () => false);
+    if (!claimed) { out.already++; continue; }
     try {
       let mime = "text/plain", bytes: Buffer;
       if (it.file) {
@@ -77,9 +84,10 @@ export async function savePapers(room: RoomRow): Promise<{ saved: number; alread
         mime = f.mime; bytes = Buffer.from(f.bytes);
       } else bytes = Buffer.from(it.text!, "utf8");
       const up = await uploadFile(folder, it.name, mime, bytes);
-      await db.daisDriveItem.create({ data: { key, driveId: up.id, url: up.url } });
+      await db.daisDriveItem.update({ where: { key }, data: { driveId: up.id, url: up.url } });
       out.saved++;
     } catch (e) {
+      await db.daisDriveItem.delete({ where: { key } }).catch(() => {});
       out.failed.push(`${it.name}: ${(e as Error).message}`);
     }
   }

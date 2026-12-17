@@ -43,6 +43,8 @@ class Recorder {
   private seq = 0;
   private queue: Promise<void> = Promise.resolve();
   private t0 = 0;
+  private maxSecs = 4 * 3600;
+  private cap: ReturnType<typeof setTimeout> | null = null;
 
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => this.listeners.delete(fn); };
   get = () => this.status;
@@ -64,6 +66,7 @@ class Recorder {
     try {
       const j = await this.call(code, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "start", mime }) });
       this.id = j.id!;
+      this.maxSecs = (j as { maxSecs?: number }).maxSecs ?? 4 * 3600;
     } catch (e) {
       stream.getTracks().forEach((t) => t.stop());
       throw e;
@@ -73,6 +76,11 @@ class Recorder {
     this.queue = Promise.resolve();
     this.t0 = Date.now();
     this.set({ code, live: true, sent: 0, secs: 0, error: null, saving: false, saved: null });
+    // Forgotten recordings close themselves and are saved to Drive.
+    this.cap = setTimeout(() => {
+      toast(`Recording reached the ${Math.round(this.maxSecs / 3600)}-hour limit and was saved to Drive. Start a new one if the session continues.`, "error");
+      void this.stop();
+    }, this.maxSecs * 1000);
     this.clock = setInterval(() => this.set({ secs: Math.floor((Date.now() - this.t0) / 1000) }), 1000);
     try {
       this.ctx = new AudioContext();
@@ -116,6 +124,8 @@ class Recorder {
     const code = this.status.code, rec = this.rec;
     if (!this.status.live || !code) return;
     if (this.clock) clearInterval(this.clock);
+    if (this.cap) clearTimeout(this.cap);
+    this.cap = null;
     if (this.meter) clearInterval(this.meter);
     this.clock = this.meter = null;
     this.set({ live: false, level: 0, saving: true });
@@ -216,6 +226,7 @@ export function RecordButton() {
               <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--d-muted)]">
                 <li>Everyone in the room should know the session is being recorded.</li>
                 <li>The recording is saved to Drive when you stop. Keep this tab open until then.</li>
+                <li>If you forget to stop it, it closes and saves by itself after 4 hours.</li>
                 <li>Only the Secretariat General’s Drive holds the files.</li>
               </ul>
               {st.saved && <p className="text-xs font-semibold text-emerald-700">{st.saved}</p>}

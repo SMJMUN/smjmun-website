@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { parseBody, route } from "@/lib/live-command/http";
-import { applyActions, tokenFrom, viewFor } from "@/lib/dais/server";
+import { applyActions, loadRoom, tokenFrom, viewFor } from "@/lib/dais/server";
+import { driveEnabled } from "@/lib/dais/drive";
+import { savePapers } from "@/lib/dais/drive-save";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ code: string }> };
@@ -21,6 +23,12 @@ export const POST = route<Ctx>(async (request, ctx) => {
   if (raw.length > 256_000) return NextResponse.json({ error: "Request too large." }, { status: 413 });
   const body = await parseBody(new Request(request.url, { method: "POST", body: raw }), schema);
   const res = await applyActions(code, tokenFrom(request), body.actions);
+  // A paper was submitted: file it in Drive (Day N / Papers) once the reply has gone out.
+  if (driveEnabled() && body.actions.some((a) => a.type === "doc.submit" || a.type === "doc.final")) {
+    after(async () => {
+      try { await savePapers(await loadRoom(code)); } catch (e) { console.error("drive papers:", (e as Error).message); }
+    });
+  }
   const payload = {
     v: res.version,
     now: res.now,

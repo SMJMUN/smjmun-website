@@ -2,14 +2,14 @@ import { db } from "@/lib/db";
 import { badRequest, route } from "@/lib/live-command/http";
 import { chairRoom } from "@/lib/dais/chair-auth";
 import { driveEnabled } from "@/lib/dais/drive";
-import { finalizeRecording, sweepStale } from "@/lib/dais/drive-save";
+import { savePapers, finalizeRecording, maxRecordingMs, sweepStale } from "@/lib/dais/drive-save";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 type Ctx = { params: Promise<{ code: string }> };
 
 const MAX_CHUNK = 2 * 1024 * 1024; // ~10 s of 32 kbps Opus is ~40 KB
-const MAX_CHUNKS = 6 * 3600 / 8; // keep a single recording under ~6 hours
+const MAX_CHUNKS = 12 * 3600 / 4; // far above any allowed recording length
 
 /** The room's recordings (newest first), for the console's status chip. */
 export const GET = route<Ctx>(async (request, ctx) => {
@@ -28,12 +28,13 @@ export const POST = route<Ctx>(async (request, ctx) => {
     if (!/^audio\/(webm|ogg|mp4|aac)$/.test(mime)) throw badRequest("Send audio (WebM, Ogg or MP4).");
     const rec = await db.daisRecording.create({ data: { roomId: room.id, day: room.state.day, mime } });
     await sweepStale(1);
-    return { id: rec.id };
+    return { id: rec.id, maxSecs: Math.floor(maxRecordingMs() / 1000) };
   }
   if (body.action === "stop") {
     const rec = await db.daisRecording.findFirst({ where: { id: String(body.id ?? ""), roomId: room.id }, select: { id: true } });
     if (!rec) throw badRequest("Unknown recording.");
     const r = await finalizeRecording(rec.id);
+    await savePapers(room).catch(() => {}); // catch up on any paper that did not reach Drive earlier
     return r;
   }
   throw badRequest("Unknown action.");
@@ -45,8 +46,13 @@ export const PUT = route<Ctx>(async (request, ctx) => {
   const url = new URL(request.url);
   const seq = Number(url.searchParams.get("seq"));
   if (!Number.isInteger(seq) || seq < 0 || seq > MAX_CHUNKS) throw badRequest("Bad chunk number.");
-  const rec = await db.daisRecording.findFirst({ where: { id: url.searchParams.get("id") ?? "", roomId: room.id, status: "recording" }, select: { id: true } });
+  const rec = await db.daisRecording.findFirst({ where: { id: url.searchParams.get("id") ?? "", roomId: room.id, status: "recording" }, select: { id: true, startedAt: true } });
   if (!rec) throw badRequest("This recording has already ended.");
+  if (Date.now() - rec.startedAt.getTime() > maxRecordingMs() + 60_000) {
+    await finalizeRecording(rec.id);
+    throw badRequest("This recording reached its time limit and has already ended.");
+  }
+  await sweepStale(1);
   const bytes = Buffer.from(await request.arrayBuffer());
   if (!bytes.length) throw badRequest("Empty chunk.");
   if (bytes.length > MAX_CHUNK) throw badRequest("Chunk too large.");

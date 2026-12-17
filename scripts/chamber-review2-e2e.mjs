@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — founder review round 2, steps 1-2 (bugs, wording, motion rules) in a real
+ * SMJMUN Chamber — founder review round 2, steps 1-2 (bugs, wording, motion rules) in a real
  * browser: edit the motion on the floor, extend a clipped moderated caucus,
  * custom motion time, Day 2 roll call, Secretariat General wording, labelled
  * code copy + share, Live floor shows committees that have not started.

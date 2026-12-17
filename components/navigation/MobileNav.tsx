@@ -37,7 +37,7 @@ export function MobileNav({ navigationData, onRegisterClick }: MobileNavProps) {
           {/* Accessibility */}
           <div className="sr-only">
             <SheetTitle>Navigation Menu</SheetTitle>
-            <SheetDescription>Main navigation for the SMJ MUN website</SheetDescription>
+            <SheetDescription>Main navigation for the SMJMUN website</SheetDescription>
           </div>
 
           <MobileDrawer onClose={() => setOpen(false)} navigationData={navigationData} onRegisterClick={onRegisterClick} />

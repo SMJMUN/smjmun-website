@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — organizer → committee end-to-end test (real browser).
+ * SMJMUN Chamber — organizer → committee end-to-end test (real browser).
  *
  *   1. Organizer signs in, sets up a conference: 6 committees from one
  *      allotment sheet (country + student + school), gets the codes.

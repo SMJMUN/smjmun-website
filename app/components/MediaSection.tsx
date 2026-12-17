@@ -62,7 +62,7 @@ export default function MediaSection() {
             >
               <Image
                 src="/images/hero-1.webp"
-                alt="SMJ MUN featured in national media"
+                alt="SMJMUN featured in national media"
                 style={{
                   width: '100%',
                   height: '100%',
@@ -107,7 +107,7 @@ export default function MediaSection() {
                 letterSpacing: '-0.01em',
               }}
             >
-              How SMJ MUN Is Redefining Diplomatic Education Across India
+              How SMJMUN Is Redefining Diplomatic Education Across India
             </h3>
             <p
               style={{
@@ -233,7 +233,7 @@ export default function MediaSection() {
                   letterSpacing: '-0.01em',
                 }}
               >
-                From Delhi to Dubai: SMJ MUN&apos;s International Expansion
+                From Delhi to Dubai: SMJMUN&apos;s International Expansion
               </h3>
             </div>
           </div>

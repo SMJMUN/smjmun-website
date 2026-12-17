@@ -165,7 +165,7 @@ function TutorialBody({ onClose }: { onClose: () => void }) {
       <div className="d-fade fixed inset-0 z-[100] flex items-center justify-center bg-[#160809]/70 p-4">
         <div className="d-pop w-full max-w-sm rounded-[1.6rem] bg-[var(--d-bg)] p-7 text-center shadow-2xl">
           <div className="flex justify-center"><GavelMark size={88} /></div>
-          <h2 className="mt-4 text-2xl font-black uppercase tracking-tight">Have you used SMJ Chamber before?</h2>
+          <h2 className="mt-4 text-2xl font-black uppercase tracking-tight">Have you used SMJMUN Chamber before?</h2>
           <p className="mt-2 text-sm text-[var(--d-muted)]">A one-minute tour of the console is ready for you.</p>
           <div className="mt-6 flex justify-center gap-2">
             <button onClick={() => setStep(0)} className="d-btn d-btn-maroon">Show me around</button>

@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { ZodError, type ZodType } from "zod";
 
 /**
- * Error type for SMJ Live Command API handlers. Thrown anywhere inside a
+ * Error type for SMJMUN Live Command API handlers. Thrown anywhere inside a
  * handler wrapped by `route()`; converted to a JSON error response.
  */
 export class LcError extends Error {

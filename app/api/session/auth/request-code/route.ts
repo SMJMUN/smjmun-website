@@ -11,7 +11,7 @@ export const POST = route(async (request) => {
   return {
     ok: true,
     message:
-      "If this email has access to SMJ Live Command, a 6-digit sign-in code has been sent.",
+      "If this email has access to SMJMUN Live Command, a 6-digit sign-in code has been sent.",
     devCode: result.devCode,
   };
 });

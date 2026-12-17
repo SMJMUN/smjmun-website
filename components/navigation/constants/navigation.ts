@@ -88,7 +88,7 @@ export const MENU_DESCRIPTIONS: Record<string, string> = {
   Conferences: 'Model United Nations conferences that bring young delegates together to debate, negotiate and lead.',
   Programs: 'Associations, training and partnerships that build lasting skills in diplomacy and public speaking.',
   Courses: 'Learn at your own pace with guided video courses from experienced MUN mentors.',
-  Chamber: 'SMJ Chamber, our live committee console: roll call, motions, voting and scoring for chairs, plus the organizer desk.',
+  Chamber: 'SMJMUN Chamber, our live committee console: roll call, motions, voting and scoring for chairs, plus the organizer desk.',
   Gallery: 'Moments from our conferences, committees and the people who make them.',
   Blogs: 'Insights, guides and reflections from the SMJMUN community.',
 };
@@ -99,5 +99,5 @@ export const MENU_QUICK_LINKS = [
   { label: 'Past Conferences', href: '/conferences#past-conferences' },
   { label: 'Partner With Us', href: '/partnerships' },
   { label: 'Courses', href: '/courses' },
-  { label: 'SMJ Chamber', href: '/chamber' },
+  { label: 'SMJMUN Chamber', href: '/chamber' },
 ];

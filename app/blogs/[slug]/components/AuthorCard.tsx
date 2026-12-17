@@ -98,7 +98,7 @@ export default function AuthorCard({ author }: AuthorCardProps) {
               mb-6
             "
           >
-            A contributor to the SMJ MUN Journal with a strong interest in
+            A contributor to the SMJMUN Journal with a strong interest in
             international relations, diplomacy, leadership, and global affairs.
             Through thoughtful analysis and commentary, they explore the ideas
             shaping the next generation of global citizens.

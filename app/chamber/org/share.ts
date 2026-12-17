@@ -17,7 +17,7 @@ export function copyCode(text: string, kind: "session" | "chair") {
 export function ebMessage(r: { short: string; code: string; chairPassword: string; event?: string | null }) {
   const link = `${location.origin}/chamber/join?code=${r.code}&as=chair`;
   return [
-    `SMJ Chamber · ${r.short}${r.event ? ` · ${r.event}` : ""}`,
+    `SMJMUN Chamber · ${r.short}${r.event ? ` · ${r.event}` : ""}`,
     `Session code: ${r.code}`,
     `Chair code: ${r.chairPassword}`,
     `Open: ${link}`,

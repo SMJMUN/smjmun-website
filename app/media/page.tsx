@@ -86,7 +86,7 @@ export default async function MediaPage() {
                 margin: "0 auto",
               }}
             >
-              Coverage and features from leading publications on SMJ MUN&apos;s
+              Coverage and features from leading publications on SMJMUN&apos;s
               impact across India and beyond.
             </p>
           </div>

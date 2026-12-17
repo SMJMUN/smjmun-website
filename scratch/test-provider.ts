@@ -3,7 +3,7 @@ import { ChatbotService } from "../lib/chatbot/service";
 async function run() {
   console.log("Testing AI Provider Pipeline...\n");
   
-  const question = "When is SMJ MUN Delhi?";
+  const question = "When is SMJMUN Delhi?";
   console.log(`User Question: "${question}"\n`);
   
   try {

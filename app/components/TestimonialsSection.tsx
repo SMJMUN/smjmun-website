@@ -11,31 +11,31 @@ interface Testimonial {
 
 const testimonials: Testimonial[] = [
   {
-    quote: 'SMJ MUN has fundamentally transformed how our students approach problem-solving. They don\'t just debate — they negotiate, empathize, and lead.',
+    quote: 'SMJMUN has fundamentally transformed how our students approach problem-solving. They don\'t just debate — they negotiate, empathize, and lead.',
     name: 'Dr. Meera Sharma',
     role: 'Principal, Delhi Public School',
     type: 'principal',
   },
   {
-    quote: 'The level of professionalism and institutional quality that SMJ MUN brings to every conference is unmatched. Our partnership has elevated our entire academic program.',
+    quote: 'The level of professionalism and institutional quality that SMJMUN brings to every conference is unmatched. Our partnership has elevated our entire academic program.',
     name: 'Prof. Rajiv Mehta',
     role: 'Dean of Student Affairs, Amity University',
     type: 'principal',
   },
   {
-    quote: 'Since partnering with SMJ MUN, we\'ve seen a 40% increase in student participation in extracurricular leadership programs. The impact is measurable.',
+    quote: 'Since partnering with SMJMUN, we\'ve seen a 40% increase in student participation in extracurricular leadership programs. The impact is measurable.',
     name: 'Mrs. Anita Krishnan',
     role: 'Vice Principal, Ryan International School',
     type: 'principal',
   },
   {
-    quote: 'SMJ MUN didn\'t just teach me to speak. It taught me to listen — and that changed everything about how I lead.',
+    quote: 'SMJMUN didn\'t just teach me to speak. It taught me to listen — and that changed everything about how I lead.',
     name: 'Arjun Kapoor',
-    role: 'Best Delegate, SMJ MUN International 2024',
+    role: 'Best Delegate, SMJMUN International 2024',
     type: 'student',
   },
   {
-    quote: 'Working with SMJ MUN on our annual conference was seamless. Their attention to protocol, logistics, and delegate experience is world-class.',
+    quote: 'Working with SMJMUN on our annual conference was seamless. Their attention to protocol, logistics, and delegate experience is world-class.',
     name: 'Vikram Desai',
     role: 'Partner, Global Youth Leadership Forum',
     type: 'partner',

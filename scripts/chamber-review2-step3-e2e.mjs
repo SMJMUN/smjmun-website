@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — founder review round 2, step 3 in a real browser: GSL yields
+ * SMJMUN Chamber — founder review round 2, step 3 in a real browser: GSL yields
  * (next speaker with "+m:ss", questions with askers and remarks), marks after
  * each speech, Points (POI source pending → overdue pop-up → deduct, PPI +1),
  * proposer first/last in a moderated caucus, remarks in an unmoderated caucus.

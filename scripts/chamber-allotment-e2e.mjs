@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — Step 3 "Committees & allotment" end-to-end test (real browser).
+ * SMJMUN Chamber — Step 3 "Committees & allotment" end-to-end test (real browser).
  *
  * On the TEST conference (scripts/chamber-test-conference-setup.ts: UNSC 15
  * with a list, WHO 20 any country, DISEC 4 any country):

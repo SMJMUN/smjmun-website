@@ -15,7 +15,7 @@ export default function ConferenceSidebar({ conference }: { conference: Conferen
         <div className="flex items-center gap-4 mb-6">
           <Image
             src="/images/smg-mun-logo.webp"
-            alt="SMJ MUN Logo"
+            alt="SMJMUN Logo"
             width={44}
             height={44}
             className="object-contain"
@@ -26,7 +26,7 @@ export default function ConferenceSidebar({ conference }: { conference: Conferen
               className="font-serif text-white"
               style={{ fontSize: '17px', fontWeight: 700 }}
             >
-              SMJ MUN Secretariat
+              SMJMUN Secretariat
             </h3>
             <p
               className="font-sans text-[10px] font-semibold tracking-[0.15em] uppercase mt-0.5"

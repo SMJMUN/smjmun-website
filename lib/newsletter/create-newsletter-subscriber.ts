@@ -72,7 +72,7 @@ export async function createNewsletterSubscriber(
     return {
       success: true,
       alreadySubscribed: true,
-      message: "Thanks! You're already part of the SMJ MUN newsletter.",
+      message: "Thanks! You're already part of the SMJMUN newsletter.",
     };
   }
 
@@ -104,6 +104,6 @@ export async function createNewsletterSubscriber(
   return {
     success: true,
     alreadySubscribed: false,
-    message: "You've been subscribed to the SMJ MUN newsletter!",
+    message: "You've been subscribed to the SMJMUN newsletter!",
   };
 }

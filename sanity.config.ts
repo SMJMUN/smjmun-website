@@ -7,7 +7,7 @@ const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET!;
 
 export default defineConfig({
   name: "smj-mun-studio",
-  title: "SMJ MUN — Content Studio",
+  title: "SMJMUN — Content Studio",
   projectId,
    basePath: "/studio",
   dataset,

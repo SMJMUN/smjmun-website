@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — founder review round 2 (Dec 2026) engine checks.
+ * SMJMUN Chamber — founder review round 2 (Dec 2026) engine checks.
  * Run: npx tsx scripts/chamber-review2-test.ts
  */
 import { apply, EngineError, type Action } from "../lib/dais/engine";

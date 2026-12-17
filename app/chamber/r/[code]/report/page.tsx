@@ -12,7 +12,7 @@ import { daisFetch, loadSeat } from "../../../_lib/store";
 /**
  * Printable committee report. Opened by a chair from the console (uses the
  * chair's seat token) or by an organizer / Committee Head from the organizer
- * page (uses their SMJ Live Command sign-in).
+ * page (uses their SMJMUN Live Command sign-in).
  */
 export default function ReportPage() {
   const { code: raw } = useParams<{ code: string }>();

@@ -38,7 +38,7 @@ export default function InstitutionServices() {
             >
               <Image
                 src="/images/institution.webp"
-                alt="Leading educational institution partnering with SMJ MUN"
+                alt="Leading educational institution partnering with SMJMUN"
                 style={{
                   width: '100%',
                   height: '100%',
@@ -399,7 +399,7 @@ export default function InstitutionServices() {
             <div style={{ aspectRatio: '4 / 3', overflow: 'hidden' }}>
               <Image
                 src="/images/hero-3.webp"
-                alt="Full-scale conference execution by SMJ MUN"
+                alt="Full-scale conference execution by SMJMUN"
                 style={{
                   width: '100%',
                   height: '100%',

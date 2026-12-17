@@ -30,12 +30,12 @@ export async function generateMetadata({
   const { slug } = await params;
   const gallery = await GalleryService.getGalleryBySlug(slug);
 
-  if (!gallery) return { title: "Collection Not Found — SMJ MUN Gallery" };
+  if (!gallery) return { title: "Collection Not Found — SMJMUN Gallery" };
 
-  const title = `${gallery.title} — SMJ MUN Gallery`;
+  const title = `${gallery.title} — SMJMUN Gallery`;
   const description =
     gallery.description ??
-    `Photographs from ${gallery.title}. A visual archive from SMJ MUN — India's premier Model United Nations platform.`;
+    `Photographs from ${gallery.title}. A visual archive from SMJMUN — India's premier Model United Nations platform.`;
 
   const imageUrl = gallery.coverImage
     ? urlFor(gallery.coverImage).width(1200).height(630).url()

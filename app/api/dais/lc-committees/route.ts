@@ -4,7 +4,7 @@ import { requireOrganizer } from "@/lib/dais/server";
 
 export const dynamic = "force-dynamic";
 
-/** SMJ Live Command committees this organizer can import delegations from. */
+/** SMJMUN Live Command committees this organizer can import delegations from. */
 export const GET = route(async () => {
   const a = await requireOrganizer();
   const where = a.isAdmin

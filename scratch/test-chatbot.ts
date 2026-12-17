@@ -8,7 +8,7 @@ import { ChatbotService } from "../lib/chatbot/service";
 async function run() {
   console.log("Testing Chatbot Context Pipeline...\n");
   
-  const question = "When is SMJ MUN Delhi?";
+  const question = "When is SMJMUN Delhi?";
   console.log(`User Question: "${question}"\n`);
   
   const result = await ChatbotService.buildContext(question);

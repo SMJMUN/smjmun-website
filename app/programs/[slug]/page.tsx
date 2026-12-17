@@ -14,7 +14,7 @@ export async function generateMetadata({
   const program = getProgramBySlug(slug);
 
   if (!program) {
-    return { title: "Program Not Found — SMJ MUN" };
+    return { title: "Program Not Found — SMJMUN" };
   }
 
   return {

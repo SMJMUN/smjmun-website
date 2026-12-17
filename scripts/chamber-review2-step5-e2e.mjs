@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — founder review round 2, step 5 in a real browser: a
+ * SMJMUN Chamber — founder review round 2, step 5 in a real browser: a
  * delegate's Appeal / Plea to Follow Up / Impeachment buttons, the EB's
  * "what action did you take?" pop-up, the Secretariat General's alerts and
  * impeachment decision, and censure (EB and by motion, censured screen).

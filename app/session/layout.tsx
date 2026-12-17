@@ -4,7 +4,7 @@ import { SessionHeader } from "./_components/SessionHeader";
 import { Toaster } from "./_components/ui";
 
 export const metadata: Metadata = {
-  title: { default: "SMJ Live Command", template: "%s · SMJ Live Command" },
+  title: { default: "SMJMUN Live Command", template: "%s · SMJMUN Live Command" },
   description: "SMJMUN conference operations platform.",
   robots: { index: false, follow: false },
 };

@@ -11,7 +11,7 @@ export function ProgramFeaturedCard() {
       <div className="h-px bg-white/10 mb-7" />
 
       <h3 className="font-heading text-white text-[28px] font-normal leading-snug mb-5">
-        SMJ Leadership Fellowship
+        SMJMUN Leadership Fellowship
       </h3>
 
       <p className="text-white/50 font-body text-[14px] leading-relaxed max-w-[260px] mb-8">

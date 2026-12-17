@@ -186,7 +186,7 @@ export default function GalleryLightbox({
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
-              <span className="font-serif text-gold/20 text-5xl italic">SMJ</span>
+              <span className="font-serif text-gold/20 text-5xl italic">SMJMUN</span>
             </div>
           )}
         </div>

@@ -250,10 +250,7 @@ export function MicRequestBanner() {
   if (actor.kind !== "chair" || !req || state.mic.on) return null;
   return (
     <div className="relative z-10 flex flex-wrap items-center justify-center gap-2 bg-[var(--d-ink)] px-4 py-2 text-xs text-white" data-testid="mic-request">
-      <Radio size={14} className="text-[var(--d-gold)]" />
-      <span>{req.by && req.by !== "Secretariat General" ? <><b>{req.by}</b> (Secretariat General)</> : <b>The Secretariat General</b>} asked to listen to this committee.</span>
       <button className="d-btn d-btn-maroon d-btn-sm" onClick={() => void turnOn(code, seat.token, dispatch)} data-testid="mic-accept"><Mic size={12} /> Turn on room mic</button>
-      <button className="d-btn d-btn-sm border border-white/20 text-white/80" onClick={() => dispatch({ type: "mic.decline" })}>Not now</button>
     </div>
   );
 }

@@ -20,7 +20,7 @@ import { CommenterView } from "./CommenterView";
 import { SoundWatcher } from "./timers";
 import { ChatPanel, useUnread } from "../Chat";
 import { AnnounceBanner, DayChip } from "../Announce";
-import { MicButton, MicRequestBanner, MicSync } from "./RoomMic";
+import { MicRequestBanner, MicSync } from "./RoomMic";
 import { OverdueSources, PointsModal } from "./Points";
 import { RemarkModal, SpeechMarksCard } from "./FloorRemarks";
 import { pendingSources } from "@/lib/dais/derive";
@@ -166,7 +166,6 @@ export function Console() {
               {actor.kind === "chair" && !mod && (
                 <IconBtn label={floorPeek ? "Back to notes" : "View the floor"} onClick={() => setFloorPeek(!floorPeek)} active={floorPeek} className="!h-8 !w-8"><Eye size={15} /></IconBtn>
               )}
-              <MicButton />
             </div>
             <div className="d-tray" role="group" aria-label="Tools">
               <button onClick={() => setModal("code")} className="d-tool d-tool-sm !px-2 font-mono !tracking-[0.15em]" data-tour="code" title="Show the session code">

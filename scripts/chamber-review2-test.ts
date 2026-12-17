@@ -5,7 +5,7 @@
 import { apply, EngineError, type Action } from "../lib/dais/engine";
 import { newRoomState } from "../lib/dais/defaults";
 import { pendingSources, remaining } from "../lib/dais/derive";
-import { delegateRecord } from "../lib/dais/report";
+import { delegateRecord, liveSummary } from "../lib/dais/report";
 import type { Actor, RoomState } from "../lib/dais/types";
 
 let now = 5_000_000;
@@ -236,6 +236,66 @@ const recB = delegateRecord(s, sid("Bhutan"))!;
 ok(recB.floor.some((f) => /yielded to questions/i.test(f.what) && f.remarks.some((r) => r.text === "Answered well")), "Bhutan's record: own yield with the remark");
 ok(recB.floor.some((f) => /Got 60 s yielded by India/.test(f.what)), "Bhutan's record: time yielded by India");
 ok(s.settings.points.ask === true && newRoomState().settings.points.pointMarks === 1, "defaults: ask for marks, +1 per point");
+
+// ── Step 4: documents ──
+{
+  const dlg = { kind: "delegate", member: "d1", seat: sid("India") } as Actor;
+  act({ type: "settings.patch", section: "access", value: { delegateDocs: true } });
+  ok(s.settings.docs.sponsorsLabel === "Signatories" || s.settings.docs.sponsorsLabel === "Sponsors", "signatories label");
+  ok(newRoomState().settings.docs.sponsorsLabel === "Signatories" && newRoomState().settings.docs.js.abbr === "JS", "new rooms: Signatories, Joint Statement");
+  act({ type: "doc.submit", doc: { id: "dr1", kind: "dr", title: "Funding the response", authors: [sid("India"), sid("Japan")], sponsors: [sid("Bhutan")] } });
+  const dr1 = s.docs.find((d) => d.id === "dr1")!;
+  ok(dr1.authors?.length === 2 && dr1.sponsors.length === 1 && dr1.status === "submitted", "DR with 2 authors and 1 signatory");
+  const lg = s.log.findLast((e) => e.t === "doc");
+  ok(lg?.t === "doc" && lg.seats.length === 3, "authors and signatories both get document points");
+  expectFail({ type: "doc.submit", doc: { id: "dr2", kind: "dr", title: "Second", authors: [sid("Japan")] } }, "Japan cannot author a second DR");
+  let c2 = "";
+  try {
+    apply(s, { type: "doc.submit", doc: { id: "dr2", kind: "dr", title: "Second", authors: [sid("Argentina"), sid("India")] } }, { now, actor: chair });
+  } catch (e) {
+    c2 = (e as EngineError).code;
+  }
+  ok(c2 === "AUTHOR_TAKEN", "an author of DR 1 cannot author DR 2 (AUTHOR_TAKEN)");
+  act({ type: "doc.submit", doc: { id: "dr2", kind: "dr", title: "Second", authors: [sid("Argentina")], sponsors: [sid("India"), sid("Japan")] } });
+  ok(s.docs.find((d) => d.id === "dr2")?.sponsors.length === 2, "…but can sign another DR");
+  expectFail({ type: "doc.submit", doc: { id: "dr3", kind: "dr", title: "Third", authors: [sid("Bhutan")], sponsors: [sid("Bhutan")] } }, "author cannot also be a signatory");
+  expectFail({ type: "doc.submit", doc: { id: "dr3", kind: "dr", title: "No authors" } }, "DR needs authors");
+
+  // joint statement: min 2 authors, subject, EB approval when sent by a delegate
+  expectFail({ type: "doc.submit", doc: { id: "js0", kind: "js", title: "Alone", subject: "x", authors: [sid("Bhutan")] } }, "JS needs two authors");
+  expectFail({ type: "doc.submit", doc: { id: "js0", kind: "js", title: "No subject", authors: [sid("Bhutan"), sid("Japan")] } }, "JS needs a subject");
+  act({ type: "doc.submit", doc: { id: "js1", kind: "js", title: "Clean water pledge", subject: "Shared rivers", authors: [sid("Japan"), sid("Bhutan"), sid("Argentina")] } }, dlg);
+  const js1 = s.docs.find((d) => d.id === "js1")!;
+  ok(js1.status === "pending" && js1.authors?.[0] === sid("India") && js1.authors.length === 4 && js1.code.startsWith("JS"), "delegate's JS waits for EB approval; submitter is an author (no author limit)");
+  act({ type: "doc.submit", doc: { id: "js2", kind: "js", title: "Off topic", subject: "Football", authors: [sid("Japan"), sid("Bhutan")] } }, dlg);
+  act({ type: "doc.reject", id: "js2", reason: "Off-topic" });
+  ok(s.docs.find((d) => d.id === "js2")?.status === "rejected" && s.docs.find((d) => d.id === "js2")?.reason === "Off-topic", "EB rejects an off-topic JS");
+  act({ type: "doc.approve", id: "js1" });
+  ok(s.docs.find((d) => d.id === "js1")?.status === "submitted", "EB approves the JS");
+  expectFail({ type: "doc.approve", id: "js1" }, "delegate cannot approve", dlg);
+
+  // friendly vs normal amendments
+  act({ type: "amend.raise", amend: { id: "am1", doc: "dr1", by: sid("Bhutan"), clause: "2", op: "add", unit: "word", to: "urgently" } });
+  expectFail({ type: "amend.authors", id: "am1", accept: true, by: sid("Bhutan") }, "only an author answers for the authors");
+  act({ type: "amend.authors", id: "am1", accept: true, by: sid("Japan") });
+  const am1 = s.amends.find((x) => x.id === "am1")!;
+  ok(am1.status === "passed" && am1.kind === "friendly" && am1.answeredBy === sid("Japan") && !am1.result, "authors accept: friendly, in without a vote");
+  act({ type: "amend.raise", amend: { id: "am2", doc: "dr1", by: sid("Argentina"), clause: "3", op: "delete", unit: "line", from: "all states" } });
+  act({ type: "amend.authors", id: "am2", accept: false, by: sid("India") });
+  ok(s.amends.find((x) => x.id === "am2")?.kind === "normal" && s.amends.find((x) => x.id === "am2")?.status === "pending", "authors refuse: normal, waits for a vote");
+  act({ type: "amend.record", id: "am2", yes: 3, no: 1, abs: 0 });
+  ok(s.amends.find((x) => x.id === "am2")?.status === "passed", "normal amendment passes on a simple majority");
+  act({ type: "amend.reopen", id: "am1" });
+  ok(!s.amends.find((x) => x.id === "am1")?.kind, "reopen clears the authors' answer");
+
+  // records + organizer summary
+  const rI = delegateRecord(s, sid("India"))!;
+  ok(rI.docs.some((d) => d.code === dr1.code && d.role === "author") && rI.docs.some((d) => d.role === "signatory"), "India's record: author of DR 1, signatory of DR 2");
+  const sum = liveSummary(s, now);
+  ok(sum.drs.length === 2 && sum.drs.every((d) => !d.debating), "SG summary lists approved DRs");
+  act({ type: "intro.open", doc: "dr1" });
+  ok(liveSummary(s, now).drs.find((d) => d.id === "dr1")?.debating === true, "SG summary: debate on DR 1 started");
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

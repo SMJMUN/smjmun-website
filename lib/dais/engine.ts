@@ -5,12 +5,12 @@
  */
 import { findCountry } from "./countries";
 import {
-  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, POINT_NAMES, presentSeats, remaining, repeatMessage, repeatOf,
+  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, POINT_NAMES, presentSeats, remaining, repeatMessage, repeatOf, seatName,
   resetT, startT, vetoHolders, votingSeats,
 } from "./derive";
 import { migrate } from "./defaults";
 import type {
-  Actor, Amendment, Ballot, Doc, Floor, LogEntry, Motion, MotionType, PointStatus, RoomState, Seat, Segment, Settings, Slot, SourceDue, SpeakerList,
+  Actor, Amendment, Ballot, Doc, Floor, LogEntry, Motion, MotionType, PointStatus, DocKind, RoomState, Seat, Segment, Settings, Slot, SourceDue, SpeakerList,
   Vote, YieldKind,
 } from "./types";
 
@@ -289,14 +289,14 @@ function parseMotion(s: RoomState, raw: unknown, now: number): Motion {
 
 // ─── Documents ────────────────────────────────────────────────────
 
-function docCode(s: RoomState, kind: "wp" | "dr") {
+function docCode(s: RoomState, kind: DocKind) {
   const n = s.docs.filter((d) => d.kind === kind).length + 1;
   return `${s.settings.docs[kind].abbr} 1/${n}`;
 }
 
 function markDocSubmitted(s: RoomState, d: Doc, now: number) {
   d.status = "submitted";
-  s.log.push({ t: "doc", id: nid(s), doc: d.id, kind: d.kind, seats: d.sponsors, at: now, day: s.day });
+  s.log.push({ t: "doc", id: nid(s), doc: d.id, kind: d.kind, seats: [...new Set([...(d.authors ?? []), ...d.sponsors])], at: now, day: s.day });
 }
 
 // ─── Voting ───────────────────────────────────────────────────────
@@ -486,6 +486,7 @@ function patchSettings(s: RoomState, section: unknown, value: unknown) {
   st.points.sourcePenalty = Math.min(100, Math.max(0, Math.round(st.points.sourcePenalty)));
   st.docs.wp.max = Math.max(0, Math.round(st.docs.wp.max));
   st.docs.dr.max = Math.max(0, Math.round(st.docs.dr.max));
+  st.docs.js.max = Math.max(0, Math.round(st.docs.js.max));
   if (![0, 0.25, 0.34, 0.5].includes(st.voting.quorum)) st.voting.quorum = 0;
   const order = st.motions.order.filter((x) => ["cotw", "tour", "unmod", "mod"].includes(x));
   st.motions.order = [...new Set(order)].length === 4 ? ([...new Set(order)] as typeof order) : ["cotw", "tour", "unmod", "mod"];
@@ -1069,28 +1070,59 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     // ── Documents ──────────────────────────────────────────────────
     case "doc.submit": {
       const d = a.doc ?? {};
-      const kind = d.kind === "wp" ? "wp" : d.kind === "dr" ? "dr" : fail("Choose a document type.");
-      const cfg = s.settings.docs[kind as "wp"];
-      if (cfg.max > 0 && s.docs.filter((x) => x.kind === kind).length >= cfg.max) fail(`The limit of ${cfg.max} ${cfg.many.toLowerCase()} has been reached.`);
+      const kind = d.kind === "wp" ? "wp" : d.kind === "dr" ? "dr" : d.kind === "js" ? "js" : fail("Choose a document type.");
+      const cfg = s.settings.docs[kind as DocKind];
+      const live = s.docs.filter((x) => x.kind === kind && x.status !== "rejected");
+      if (cfg.max > 0 && live.length >= cfg.max) fail(`The limit of ${cfg.max} ${cfg.many.toLowerCase()} has been reached.`);
       const title = str(d.title, 160, "Title");
       if (title.length < 2) fail("Give the document a title.");
-      const sponsors = (Array.isArray(d.sponsors) ? d.sponsors : []).slice(0, 60).map((x: unknown) => seatOf(s, x).id);
+      const bySeat = actor.kind === "delegate" ? actor.seat : null;
+      const seatsOf = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).slice(0, 60).map((x: unknown) => seatOf(s, x).id))] as string[];
+      let authors = seatsOf(d.authors);
+      // the delegate submitting from a device is an author
+      if (bySeat && !authors.includes(bySeat)) authors = [bySeat, ...authors];
+      const sponsors = seatsOf(d.sponsors).filter((x) => x !== bySeat || !authors.includes(x));
+      const both = sponsors.find((x) => authors.includes(x));
+      if (both) fail(`${seatName(s, both)} is listed as an author and a signatory. Authors are not signatories.`);
+      if (kind === "dr") {
+        if (!authors.length) fail("Add the authors of the draft resolution.");
+        for (const au of authors) {
+          const other = s.docs.find((x) => x.kind === "dr" && x.status !== "rejected" && (x.authors ?? []).includes(au));
+          if (other) fail(`${seatName(s, au)} is already an author of ${other.code}. A delegation can author only one draft resolution (it can still sign others).`, "AUTHOR_TAKEN");
+        }
+      }
+      const subject = kind === "js" ? optStr(d.subject, 300) : "";
+      if (kind === "js") {
+        if (authors.length < 2) fail("A joint statement needs at least two authors.");
+        if (!subject) fail("Write the subject of the joint statement.");
+      }
       const link = optStr(d.link, 500);
       if (link && !/^https:\/\//i.test(link)) fail("Links must start with https://");
       const file = d.file && typeof d.file === "object" ? { id: id(d.file.id, "file"), name: optStr(d.file.name, 150) || "document.pdf", size: num(d.file.size ?? 0, 0, 50_000_000) } : null;
-      const bySeat = actor.kind === "delegate" ? actor.seat : null;
       const doc: Doc = {
-        id: id(d.id, "document id"), kind: kind as "wp", code: docCode(s, kind as "wp"), title, sponsors: bySeat && !sponsors.includes(bySeat) ? [bySeat, ...sponsors] : sponsors,
+        id: id(d.id, "document id"), kind: kind as DocKind, code: docCode(s, kind as DocKind), title, sponsors, authors,
+        ...(kind === "js" ? { subject } : {}),
         link: link || null, file, status: "pending", by: bySeat, at: now,
       };
       if (s.docs.some((x) => x.id === doc.id)) fail("Duplicate document.");
       s.docs.push(doc);
-      if (!(bySeat && s.settings.docs.approve)) markDocSubmitted(s, doc, now);
+      // joint statements always need the EB's approval when delegates send them
+      const needsApproval = !!bySeat && (s.settings.docs.approve || kind === "js");
+      if (!needsApproval) markDocSubmitted(s, doc, now);
       return;
     }
     case "doc.approve": {
       const doc = s.docs.find((x) => x.id === a.id) ?? fail("Document not found.");
       if ((doc as Doc).status === "pending") markDocSubmitted(s, doc as Doc, now);
+      return;
+    }
+    case "doc.reject": {
+      // e.g. a joint statement that is off-topic or irrelevant to the agenda
+      const doc = (s.docs.find((x) => x.id === a.id) ?? fail("Document not found.")) as Doc;
+      if (doc.status !== "pending" && doc.status !== "submitted") fail("Only a document that is not yet introduced can be rejected.");
+      if (s.intro?.doc === doc.id) s.intro = null;
+      doc.status = "rejected";
+      doc.reason = optStr(a.reason, 300) || "Rejected by the Executive Board";
       return;
     }
     case "doc.remove": {
@@ -1379,7 +1411,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     case "doc.final": {
       const doc = (s.docs.find((x) => x.id === a.id) ?? fail("Document not found.")) as Doc;
       if (doc.kind !== "dr") fail("Only draft resolutions have a final version.");
-      if (actor.kind === "delegate" && !doc.sponsors.includes(actor.seat)) fail("Only sponsors can upload the final draft.", "FORBIDDEN");
+      if (actor.kind === "delegate" && !doc.sponsors.includes(actor.seat) && !(doc.authors ?? []).includes(actor.seat)) fail("Only the authors or signatories can upload the final draft.", "FORBIDDEN");
       if (a.clear) {
         doc.final = null;
         return;
@@ -1427,6 +1459,24 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       s.amends.push(am);
       return;
     }
+    case "amend.authors": {
+      // The authors answer: accept → friendly amendment (in, no vote);
+      // refuse → normal amendment, put to a simple-majority vote.
+      const am = (s.amends.find((x) => x.id === a.id) ?? fail("Amendment not found.")) as Amendment;
+      if (am.status !== "pending") fail("That amendment has already been decided.");
+      const doc = s.docs.find((d) => d.id === am.doc);
+      const authors = doc?.authors ?? [];
+      const by = a.by == null ? null : seatOf(s, a.by).id;
+      if (by && authors.length && !authors.includes(by)) fail(`${seatName(s, by)} is not an author of ${doc?.code ?? "this draft"}.`);
+      am.answeredBy = by;
+      if (a.accept) {
+        am.kind = "friendly";
+        am.status = "passed";
+        am.result = null;
+        am.decidedAt = now;
+      } else am.kind = "normal";
+      return;
+    }
     case "amend.withdraw": {
       const am = (s.amends.find((x) => x.id === a.id) ?? fail("Amendment not found.")) as Amendment;
       if (actor.kind === "delegate" && am.by !== actor.seat) fail("You can only withdraw your own amendment.", "FORBIDDEN");
@@ -1442,6 +1492,8 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       am.status = "pending";
       am.result = null;
       am.decidedAt = null;
+      delete am.kind;
+      am.answeredBy = null;
       return;
     }
     case "amend.remove": {

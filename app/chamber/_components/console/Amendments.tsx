@@ -11,6 +11,7 @@ import { Flag, Seg, SeatSearch, Spinner } from "../ui";
 import { useIsModerator, useR } from "../ctx";
 import { toast } from "../../_lib/store";
 import { fileUrl, uploadFile } from "./DocumentsModal";
+import { openRemark } from "./FloorRemarks";
 
 export const AMEND_STATUS: Record<Amendment["status"], [string, string]> = {
   pending: ["Pending", "bg-[var(--d-bg-2)] text-[var(--d-muted)]"],
@@ -66,7 +67,7 @@ function Versions({ doc }: { doc: Doc }) {
   const [link, setLink] = useState("");
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const canFinal = mod || (actor.kind === "delegate" && doc.sponsors.includes(actor.seat) && state.settings.access.delegateDocs);
+  const canFinal = mod || (actor.kind === "delegate" && (doc.sponsors.includes(actor.seat) || (doc.authors ?? []).includes(actor.seat)) && state.settings.access.delegateDocs);
   async function pick(f: File | undefined) {
     if (!f) return;
     if (f.size > 4 * 1024 * 1024) return toast("PDFs must be 4 MB or smaller.", "error");
@@ -133,6 +134,8 @@ function AmendmentCard({ a, mod, onEdit, onVoteOpened }: { a: Amendment; mod: bo
   const isChair = actor.kind === "chair";
   const mine = actor.kind === "delegate" && a.by === actor.seat;
   const seat = a.by ? state.seats.find((x) => x.id === a.by) : null;
+  const doc = state.docs.find((d) => d.id === a.doc);
+  const authors = doc?.authors ?? [];
   return (
     <li className="rounded-2xl border border-[var(--d-line)] bg-[var(--d-paper)] p-3" data-testid={`amend-${a.code}`}>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -140,6 +143,7 @@ function AmendmentCard({ a, mod, onEdit, onVoteOpened }: { a: Amendment; mod: bo
         <span className="inline-flex items-center gap-0.5 text-[11px] font-bold"><Hash size={10} />{a.clause}</span>
         <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5 text-[10px] font-bold">{OP_LABEL[a.op]} {UNIT_LABEL[a.unit]}</span>
         <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-bold uppercase", AMEND_STATUS[a.status][1])}>{AMEND_STATUS[a.status][0]}</span>
+        {a.kind && <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-bold uppercase", a.kind === "friendly" ? "bg-[#e9f2e3] text-[#2f5a1f]" : "bg-[var(--d-gold-soft)] text-[var(--d-gold-2)]")} data-testid={`amend-kind-${a.code}`}>{a.kind === "friendly" ? "Friendly" : "Normal · vote"}</span>}
         <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-[var(--d-muted)]">
           {seat ? <><Flag iso={seat.iso} name={seat.name} size={14} />raised by <b className="text-[var(--d-ink)]">{seat.name}</b></> : "raised by the chair"}
           <span className="ml-1">· Day {a.day}</span>
@@ -149,6 +153,8 @@ function AmendmentCard({ a, mod, onEdit, onVoteOpened }: { a: Amendment; mod: bo
         {a.from && <div className="rounded-lg bg-[var(--d-maroon-soft)]/60 px-2 py-1 text-[var(--d-maroon)] line-through decoration-1">{a.from}</div>}
         {a.to && <div className="rounded-lg bg-[#e9f2e3] px-2 py-1 text-[#2f5a1f]">{a.to}</div>}
       </div>
+      {a.answeredBy && <div className="mt-1.5 text-[11px] text-[var(--d-muted)]">Authors answered by <b className="text-[var(--d-ink)]">{seatName(state, a.answeredBy)}</b>: {a.kind === "friendly" ? "accepted" : "refused"}</div>}
+      {mod && a.status === "pending" && !a.kind && <AuthorsAnswer a={a} authors={authors} />}
       {a.result && (
         <div className="mt-1.5 text-[11px] text-[var(--d-muted)]">
           {a.result.how === "vote" ? "Roll-call vote" : "Placard count"}: <b className="text-[var(--d-ink)]">{a.result.yes}</b> for · <b className="text-[var(--d-ink)]">{a.result.no}</b> against{a.result.abs ? <> · <b className="text-[var(--d-ink)]">{a.result.abs}</b> abstain</> : null}
@@ -182,11 +188,25 @@ function AmendmentCard({ a, mod, onEdit, onVoteOpened }: { a: Amendment; mod: bo
         </div>
       )}
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {mod && a.status === "pending" && (
+        {mod && a.status === "pending" && (a.kind === "normal" || !authors.length) && (
           <>
             <button className="d-btn d-btn-maroon d-btn-sm" onClick={() => { if (dispatch({ type: "amend.vote", id: a.id })) onVoteOpened?.(); }}><Vote size={11} /> Roll-call vote</button>
             {!count && <button className="d-btn d-btn-gold d-btn-sm" onClick={() => setCount(true)}>Record placard count</button>}
           </>
+        )}
+        {isChair && (a.by || a.answeredBy) && (
+          <button
+            className="d-btn d-btn-ghost d-btn-sm"
+            onClick={() => openRemark({
+              seats: [a.by, a.answeredBy].filter((x): x is string => !!x),
+              roles: { ...(a.by ? { [a.by]: "raised" } : {}), ...(a.answeredBy ? { [a.answeredBy]: "answered for the authors" } : {}) },
+              ctx: `Amendment ${a.code} to ${doc?.code ?? "the draft"}`,
+              ref: a.id,
+            })}
+            data-testid={`amend-remarks-${a.code}`}
+          >
+            <MessageSquareText size={11} /> Remarks
+          </button>
         )}
         {a.status === "pending" && (mod || mine) && <button className="d-btn d-btn-ghost d-btn-sm" onClick={onEdit}>Edit</button>}
         {a.status === "pending" && (mod || mine) && <button className="d-btn d-btn-ghost d-btn-sm" onClick={() => dispatch({ type: "amend.withdraw", id: a.id })}><Undo2 size={11} /> Withdraw</button>}
@@ -194,6 +214,31 @@ function AmendmentCard({ a, mod, onEdit, onVoteOpened }: { a: Amendment; mod: bo
         {mod && a.status !== "voting" && <button aria-label="Delete amendment" className="ml-auto text-[var(--d-line-2)] hover:text-[var(--d-maroon)]" onClick={() => confirm(`Delete ${a.code}? This removes it from the record.`) && dispatch({ type: "amend.remove", id: a.id })}><Trash2 size={13} /></button>}
       </div>
     </li>
+  );
+}
+
+/** The authors' answer: accept (friendly, in without a vote) or refuse (normal, goes to a vote). */
+function AuthorsAnswer({ a, authors }: { a: Amendment; authors: string[] }) {
+  const { state, dispatch } = useR();
+  const [by, setBy] = useState<string | null>(authors.length === 1 ? authors[0] : null);
+  return (
+    <div className="mt-2 rounded-xl bg-[var(--d-bg-2)] p-2" data-testid={`authors-answer-${a.code}`}>
+      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--d-muted)]">Do the authors accept it?</div>
+      {authors.length > 0 && (
+        <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
+          Answered by:
+          {authors.map((x) => (
+            <button key={x} onClick={() => setBy(by === x ? null : x)} className={cn("inline-flex items-center gap-1 rounded-full border py-0.5 pl-0.5 pr-2 font-semibold", by === x ? "border-[var(--d-ink)] bg-[var(--d-ink)] text-white" : "border-[var(--d-line)] bg-white")}>
+              <Flag iso={state.seats.find((y) => y.id === x)?.iso} name={seatName(state, x)} size={14} />{seatName(state, x)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <button className="d-btn d-btn-sm bg-[#2f5a1f] text-white" onClick={() => dispatch({ type: "amend.authors", id: a.id, accept: true, by })} data-testid={`friendly-${a.code}`}><Check size={11} /> Accept · friendly</button>
+        <button className="d-btn d-btn-ghost d-btn-sm" onClick={() => dispatch({ type: "amend.authors", id: a.id, accept: false, by })} data-testid={`normal-${a.code}`}><X size={11} /> Refuse · goes to a vote</button>
+      </div>
+    </div>
   );
 }
 

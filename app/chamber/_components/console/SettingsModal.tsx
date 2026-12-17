@@ -271,7 +271,7 @@ function Motions() {
       </div>
       <Sub icon={ListOrdered} title="Documents" info="Names and codes used everywhere, including delegates' phones." />
       <div className="grid gap-3 lg:grid-cols-3">
-        {(["wp", "dr"] as const).map((k) => (
+        {(["wp", "dr", "js"] as const).map((k) => (
           <div key={k} className="rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] p-3 text-xs">
             <div className="grid grid-cols-[52px_1fr] items-center gap-1.5">
               <span className="text-[var(--d-muted)]">Code</span>
@@ -288,7 +288,7 @@ function Motions() {
         <div className="space-y-2 rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] p-3 text-xs">
           <div className="flex items-center justify-between"><span>Approve papers first<Info text="Papers submitted by delegates wait for a chair's approval." /></span><Toggle on={d.approve} onChange={(v) => patch("docs", { approve: v })} /></div>
           <label className="block text-[var(--d-muted)]">Sponsors label</label>
-          <input defaultValue={d.sponsorsLabel} onBlur={(e) => patch("docs", { sponsorsLabel: e.target.value.trim() || "Sponsors" })} className="d-input !py-1 text-xs" placeholder="Sponsors" />
+          <input defaultValue={d.sponsorsLabel} onBlur={(e) => patch("docs", { sponsorsLabel: e.target.value.trim() || "Signatories" })} className="d-input !py-1 text-xs" placeholder="Sponsors" />
         </div>
       </div>
     </div>

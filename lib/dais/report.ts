@@ -88,7 +88,7 @@ export interface DelegateRecord {
   debatesTotal: number;
   perDebate: { title: string; day: number; spoke: boolean; ms: number; allot: number | null; raisedBy: boolean }[];
   motionsRaised: { title: string; detail: string; outcome: MotionE["outcome"]; day: number }[];
-  docs: { code: string; title: string; status: Doc["status"]; role: "submitted" | "sponsor" }[];
+  docs: { code: string; title: string; status: Doc["status"]; role: "author" | "signatory" | "submitted" }[];
   amends: { code: string; doc: string; clause: string; op: string; status: Amendment["status"] }[];
   votes: { title: string; ballot: Ballot | null; outcome: VoteE["outcome"]; day: number }[];
   byDay: { day: number; speeches: number; ms: number }[];
@@ -128,8 +128,11 @@ export function delegateRecord(s: RoomState, seatId: string, rows = scoreboard(s
     .filter((e): e is MotionE => e.t === "motion" && e.by === seatId)
     .map((e) => ({ title: e.title, detail: e.detail, outcome: e.outcome, day: dayOf(e) }));
   const docs = s.docs
-    .filter((d) => d.by === seatId || d.sponsors.includes(seatId))
-    .map((d) => ({ code: d.code, title: d.title, status: d.status, role: (d.by === seatId ? "submitted" : "sponsor") as "submitted" | "sponsor" }));
+    .filter((d) => d.by === seatId || d.sponsors.includes(seatId) || (d.authors ?? []).includes(seatId))
+    .map((d) => ({
+      code: d.code, title: d.title, status: d.status,
+      role: ((d.authors ?? []).includes(seatId) ? "author" : d.sponsors.includes(seatId) ? "signatory" : "submitted") as "author" | "signatory" | "submitted",
+    }));
   const docCode = new Map(s.docs.map((d) => [d.id, d.code]));
   const amends = s.amends
     .filter((a) => a.by === seatId)
@@ -361,6 +364,10 @@ export function liveSummary(s: RoomState, now: number) {
     announce: s.announce,
     mic: { on: s.mic.on, by: s.mic.by, at: s.mic.at, req: !!s.mic.req },
     vote: s.vote ? { title: s.vote.title, cast: Object.keys(s.vote.ballots).length, of: s.vote.seq.length, phase: s.vote.phase } : null,
+    // draft resolutions the Secretariat General is told about (approved / debate started)
+    drs: s.docs
+      .filter((d) => d.kind === "dr" && d.status !== "pending" && d.status !== "rejected")
+      .map((d) => ({ id: d.id, code: d.code, title: d.title, debating: s.intro?.doc === d.id || s.vote?.doc === d.id || d.status === "introduced" })),
     lastAt: Math.max(s.segs[s.segs.length - 1]?.at ?? 0, ...s.log.slice(-1).map((e) => e.at)),
   };
 }

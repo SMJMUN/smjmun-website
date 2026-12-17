@@ -31,8 +31,9 @@ export const DEFAULT_SETTINGS: Settings = {
   docs: {
     wp: { one: "Working Paper", many: "Working Papers", abbr: "WP", max: 0 },
     dr: { one: "Draft Resolution", many: "Draft Resolutions", abbr: "DR", max: 0 },
+    js: { one: "Joint Statement", many: "Joint Statements", abbr: "JS", max: 0 },
     approve: false,
-    sponsorsLabel: "Sponsors",
+    sponsorsLabel: "Signatories",
   },
   voting: {
     threshold: "simple",
@@ -57,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
       wp: { on: true, pts: 10 },
       dr: { on: true, pts: 20 },
       drPassed: { on: true, pts: 10 },
+      js: { on: true, pts: 10 },
     },
     blend: 100,
     // SMJMUN: the founder's marks matrix will replace these defaults
@@ -87,6 +89,7 @@ export const SCORE_LABELS: Record<keyof Settings["points"]["src"], string> = {
   wp: "Working paper",
   dr: "Draft resolution",
   drPassed: "DR passed",
+  js: "Joint statement",
 };
 
 export function newRoomState(): RoomState {
@@ -142,7 +145,7 @@ export function migrate(s: RoomState): RoomState {
       names: { ...d.motions.names, ...st.motions?.names },
       thresholds: { ...d.motions.thresholds, ...st.motions?.thresholds },
     },
-    docs: { ...d.docs, ...st.docs, wp: { ...d.docs.wp, ...st.docs?.wp }, dr: { ...d.docs.dr, ...st.docs?.dr } },
+    docs: { ...d.docs, ...st.docs, wp: { ...d.docs.wp, ...st.docs?.wp }, dr: { ...d.docs.dr, ...st.docs?.dr }, js: { ...d.docs.js, ...st.docs?.js } },
     voting: { ...d.voting, ...st.voting },
     points: {
       ...d.points,

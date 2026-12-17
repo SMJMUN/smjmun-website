@@ -316,10 +316,10 @@ export function scoreboard(s: RoomState): ScoreRow[] {
       if (e.outcome === "passed") add(e.by, "motionPassed", pts("motionPassed"), e.at, `Motion passed · ${e.title}`);
     } else if (e.t === "doc") {
       const d = docs.get(e.doc);
-      for (const seat of e.seats) add(seat, e.kind, pts(e.kind), e.at, `${e.kind === "dr" ? "Draft resolution" : "Working paper"} · ${d?.code ?? ""}`);
+      for (const seat of e.seats) add(seat, e.kind, pts(e.kind), e.at, `${SCORE_LABELS[e.kind]} · ${d?.code ?? ""}`);
     } else if (e.t === "vote" && e.outcome === "passed" && e.doc) {
       const d = docs.get(e.doc);
-      if (d?.kind === "dr") for (const seat of d.sponsors) add(seat, "drPassed", pts("drPassed"), e.at, `DR passed · ${d.code}`);
+      if (d?.kind === "dr") for (const seat of new Set([...(d.authors ?? []), ...d.sponsors])) add(seat, "drPassed", pts("drPassed"), e.at, `DR passed · ${d.code}`);
     }
   }
   if (src.time.on) {
@@ -385,7 +385,7 @@ export function seatName(s: RoomState, id: string | null | undefined) {
   return s.seats.find((x) => x.id === id)?.name ?? "Unknown";
 }
 
-export function docLabel(s: RoomState, kind: "wp" | "dr", plural = false) {
+export function docLabel(s: RoomState, kind: "wp" | "dr" | "js", plural = false) {
   const d = s.settings.docs[kind];
   return plural ? d.many : d.one;
 }

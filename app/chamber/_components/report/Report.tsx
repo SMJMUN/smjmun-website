@@ -169,7 +169,10 @@ export function Report({ state, code, children }: { state: RoomState; code: stri
         {r.docs.length === 0 ? <p className="muted text-xs">No documents submitted.</p> : r.docs.map((d) => (
           <div key={d.id} className="keep mb-3">
             <h3>{d.code} · {d.title} <span className={`pill ${d.status === "passed" ? "ok" : d.status === "failed" || d.status === "vetoed" ? "bad" : ""}`}>{d.status}</span></h3>
+            {d.kind === "js" && <div className="text-xs">{[s.event || "SMJMUN", s.committee.full || s.committee.short].join(" · ")}{d.subject ? ` · Subject: ${d.subject}` : ""}</div>}
+            <div className="text-xs">Authors: {(d.authors ?? []).map((x) => name(x)).join(", ") || "—"}{d.by ? ` · raised by ${name(d.by)}` : ""}</div>
             <div className="text-xs">{s.settings.docs.sponsorsLabel}: {d.sponsors.map((x) => name(x)).join(", ") || "—"}</div>
+            {d.status === "rejected" && <div className="text-xs">Rejected by the Executive Board: {d.reason}</div>}
             <div className="text-xs">Original: {d.file?.name ?? (d.link ? "Google Doc link" : "—")} · Submitted {dt(d.at)}</div>
             {d.kind === "dr" && <div className="text-xs">Final draft after amendments: {d.final ? `${d.final.file?.name ?? "link"} · ${dt(d.final.at)}` : <span className="muted">not uploaded</span>}</div>}
             {d.amends.length > 0 && <AmendTable state={s} list={d.amends} flag={flag} name={name} />}
@@ -211,7 +214,7 @@ function AmendTable({ state, list, flag, name }: { state: RoomState; list: RoomS
   const docCode = new Map(state.docs.map((d) => [d.id, d.code]));
   return (
     <table>
-      <thead><tr><th>Code</th><th>Raised by</th><th>Clause</th><th>Change</th><th className="num">Vote</th><th>Result</th><th>Remark</th></tr></thead>
+      <thead><tr><th>Code</th><th>Raised by</th><th>Clause</th><th>Change</th><th>Authors</th><th className="num">Vote</th><th>Result</th><th>Remark</th></tr></thead>
       <tbody>
         {list.map((a) => (
           <tr key={a.id} className="keep">
@@ -219,6 +222,7 @@ function AmendTable({ state, list, flag, name }: { state: RoomState; list: RoomS
             <td>{flag(a.by)} {a.by ? name(a.by) : "Chair"}</td>
             <td>{a.clause}</td>
             <td>{OP_LABEL[a.op]} {UNIT_LABEL[a.unit]}{a.from && <div className="text-[11px] text-[var(--d-maroon)] line-through">{a.from}</div>}{a.to && <div className="text-[11px] text-[#2f5a1f]">{a.to}</div>}</td>
+            <td>{a.kind === "friendly" ? "Accepted (friendly)" : a.kind === "normal" ? "Refused (vote)" : "—"}{a.answeredBy && <div className="muted text-[10px]">answered by {name(a.answeredBy)}</div>}</td>
             <td className="num">{a.result ? `${a.result.yes}–${a.result.no}${a.result.abs ? `–${a.result.abs}` : ""}` : "—"}</td>
             <td><span className={`pill ${a.status === "passed" ? "ok" : a.status === "failed" ? "bad" : ""}`}>{a.status}</span></td>
             <td>{a.remark || <span className="muted">—</span>}</td>

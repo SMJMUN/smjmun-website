@@ -7,6 +7,7 @@ import { Brand } from "../_components/Brand";
 import { PageLoader, Spinner } from "../_components/ui";
 import { daisFetch, toast } from "../_lib/store";
 import { Overview } from "./Overview";
+import { DrAlerts } from "./DrAlerts";
 import { Committees, type OrgRoom } from "./Committees";
 import { SetupWizard } from "./Setup";
 import { ConferenceTab, getConferenceId, setConferenceId } from "./Conference";
@@ -138,6 +139,7 @@ export default function OrganizerPage() {
             <ConferenceTab conferenceId={conferenceId} onSelectId={selectConference} onChange={setConference} />
           </div>
         )}
+        {state === "ok" && <DrAlerts />}
         {state === "ok" && tab === "live" && <Overview onSetup={() => setTab("setup")} />}
         {state === "ok" && tab === "committees" && <Committees rooms={rooms} reload={load} onSetup={() => setTab("setup")} />}
         {state === "ok" && tab === "setup" && (

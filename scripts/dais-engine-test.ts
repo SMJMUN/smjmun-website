@@ -205,7 +205,7 @@ act({ type: "motion.reject", id: s.motions[0].id });
 ok(s.motions.length === 0, "motion rejected");
 
 // ── Documents ──
-act({ type: "doc.submit", doc: { id: "d1", kind: "dr", title: "Carrot Bloc DR", sponsors: [sid("DR Congo"), sid("Finland"), sid("United States")], file: { id: "f1", name: "carrot.pdf", size: 1000 } } });
+act({ type: "doc.submit", doc: { id: "d1", kind: "dr", title: "Carrot Bloc DR", authors: [sid("DR Congo")], sponsors: [sid("Finland"), sid("United States")], file: { id: "f1", name: "carrot.pdf", size: 1000 } } });
 ok(s.docs[0].code === "DR 1/1" && s.docs[0].status === "submitted", "DR submitted with code");
 act({ type: "intro.open", doc: "d1" });
 act({ type: "intro.plan", mins: [3, 4, 2] });

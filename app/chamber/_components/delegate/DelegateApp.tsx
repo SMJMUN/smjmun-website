@@ -350,7 +350,7 @@ function DocLinks({ id }: { id?: string }) {
 
 function Docs() {
   const { state, actor } = useR();
-  const [submit, setSubmit] = useState<"wp" | "dr" | null>(null);
+  const [submit, setSubmit] = useState<"wp" | "dr" | "js" | null>(null);
   const [amendFor, setAmendFor] = useState<string | null>(null);
   const cfg = state.settings.docs;
   if (submit) return <div className="bg-[var(--d-paper)]"><SubmitDoc kind={submit} onBack={() => setSubmit(null)} /></div>;
@@ -364,7 +364,10 @@ function Docs() {
           <li key={d.id} className="rounded-2xl border border-[var(--d-line)] bg-[var(--d-paper)] p-3">
             <div className="flex items-center gap-2"><span className="rounded bg-[var(--d-ink)] px-1.5 text-[10px] font-bold text-white">{d.code}</span><b className="truncate text-sm">{d.title}</b></div>
             <div className="mt-1 text-[10px] uppercase text-[var(--d-muted)]">{d.status === "pending" ? "Waiting for approval" : d.status}</div>
-            {d.sponsors.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{d.sponsors.map((s) => <Flag key={s} iso={state.seats.find((x) => x.id === s)?.iso} name={seatName(state, s)} size={16} />)}</div>}
+            {d.subject && <div className="mt-1 text-[11px]"><b>Subject:</b> {d.subject}</div>}
+            {(d.authors ?? []).length > 0 && <div className="mt-1 text-[10px] text-[var(--d-muted)]">Authors: {(d.authors ?? []).map((s) => seatName(state, s)).join(", ")}</div>}
+            {d.sponsors.length > 0 && <div className="mt-1 text-[10px] text-[var(--d-muted)]">{cfg.sponsorsLabel}: {d.sponsors.map((s) => seatName(state, s)).join(", ")}</div>}
+            {d.status === "rejected" && d.reason && <div className="mt-1 text-[11px] font-semibold text-[var(--d-maroon)]">Rejected: {d.reason}</div>}
             <DocLinks id={d.id} />
             {d.kind === "dr" && d.status !== "pending" && (
               <button onClick={() => setAmendFor(d.id)} className="d-btn d-btn-ghost d-btn-sm mt-2 w-full" data-testid={`d-amends-${d.code}`}>
@@ -375,9 +378,10 @@ function Docs() {
         ))}
       </ul>
       {actor.kind === "delegate" && state.settings.access.delegateDocs && (
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="mt-4 grid grid-cols-3 gap-2">
           <button onClick={() => setSubmit("wp")} className="d-btn d-btn-ghost">+ {cfg.wp.one}</button>
           <button onClick={() => setSubmit("dr")} className="d-btn d-btn-ink">+ {cfg.dr.one}</button>
+          <button onClick={() => setSubmit("js")} className="d-btn d-btn-ghost">+ {cfg.js.one}</button>
         </div>
       )}
     </div>

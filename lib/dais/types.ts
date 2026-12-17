@@ -98,15 +98,23 @@ export interface Aside {
   sp: string;
 }
 
-export type DocKind = "wp" | "dr";
-export type DocStatus = "pending" | "submitted" | "introduced" | "passed" | "failed" | "vetoed";
+/** wp = working paper, dr = draft resolution, js = joint statement */
+export type DocKind = "wp" | "dr" | "js";
+export type DocStatus = "pending" | "submitted" | "introduced" | "passed" | "failed" | "vetoed" | "rejected";
 
 export interface Doc {
   id: string;
   kind: DocKind;
   code: string;
   title: string;
+  /** signatories (shown with settings.docs.sponsorsLabel) */
   sponsors: string[];
+  /** authors: a delegate can author only one draft resolution; authors are never signatories */
+  authors?: string[];
+  /** joint statement: why the delegations are making it */
+  subject?: string;
+  /** reason the EB rejected it (e.g. off-topic) */
+  reason?: string;
   link: string | null;
   file: { id: string; name: string; size: number } | null;
   status: DocStatus;
@@ -135,6 +143,10 @@ export interface Amendment {
   /** new text to add or replace with */
   to: string;
   status: AmendStatus;
+  /** friendly = the authors accepted it (no vote); normal = the authors refused, so it goes to a vote */
+  kind?: "friendly" | "normal";
+  /** author who answered for the authors */
+  answeredBy?: string | null;
   remark: string;
   result: { yes: number; no: number; abs: number; how: "vote" | "count" } | null;
   day: number;
@@ -258,7 +270,7 @@ export interface QualityFactor {
 }
 
 export type ScoreKey =
-  | "attendance" | "gsl" | "caucus" | "time" | "motionRaised" | "motionPassed" | "rtr" | "wp" | "dr" | "drPassed";
+  | "attendance" | "gsl" | "caucus" | "time" | "motionRaised" | "motionPassed" | "rtr" | "wp" | "dr" | "drPassed" | "js";
 
 export interface Settings {
   access: { chat: boolean; ownStatus: boolean; noApproval: boolean; delegateDocs: boolean };
@@ -275,6 +287,7 @@ export interface Settings {
   docs: {
     wp: { one: string; many: string; abbr: string; max: number };
     dr: { one: string; many: string; abbr: string; max: number };
+    js: { one: string; many: string; abbr: string; max: number };
     approve: boolean;
     sponsorsLabel: string;
   };

@@ -26,6 +26,7 @@ const STATUS: Record<Doc["status"], [string, string]> = {
   passed: ["Passed", "bg-[var(--d-gold)] text-white"],
   failed: ["Failed", "bg-[var(--d-maroon-soft)] text-[var(--d-maroon)]"],
   vetoed: ["Vetoed", "bg-[var(--d-maroon)] text-white"],
+  rejected: ["Rejected", "bg-[var(--d-maroon-soft)] text-[var(--d-maroon)] line-through"],
 };
 
 export function DocumentsModal({ open, onClose, readOnly }: { open: boolean; onClose: () => void; readOnly?: boolean }) {
@@ -46,11 +47,11 @@ export function DocumentsModal({ open, onClose, readOnly }: { open: boolean; onC
         <SubmitDoc kind={tab} onBack={() => setSubmitting(false)} />
       ) : (
         <div className="p-5">
-          <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--d-bg-2)] p-1">
-            {(["wp", "dr"] as const).map((k) => {
+          <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--d-bg-2)] p-1">
+            {(["wp", "dr", "js"] as const).map((k) => {
               const n = state.docs.filter((d) => d.kind === k).length;
               return (
-                <button key={k} onClick={() => setTab(k)} className={cn("rounded-lg py-2 text-xs font-bold", tab === k ? "bg-[var(--d-ink)] text-white" : "text-[var(--d-muted)]")}>
+                <button key={k} onClick={() => setTab(k)} data-testid={`doc-tab-${k}`} className={cn("rounded-lg py-2 text-xs font-bold", tab === k ? "bg-[var(--d-ink)] text-white" : "text-[var(--d-muted)]")}>
                   {cfg[k].many} {n > 0 && <span className="ml-1 rounded-full bg-[var(--d-gold)] px-1.5 text-[10px] text-white">{n}</span>}
                 </button>
               );
@@ -79,14 +80,15 @@ export function DocumentsModal({ open, onClose, readOnly }: { open: boolean; onC
                         <button aria-label="Remove document" title="Remove" onClick={() => confirm(`Remove ${d.code}?`) && dispatch({ type: "doc.remove", id: d.id })} className="text-[var(--d-line-2)] hover:text-[var(--d-maroon)]"><Trash2 size={14} /></button>
                       )}
                     </div>
-                    {d.sponsors.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px] text-[var(--d-muted)]">
-                        {cfg.sponsorsLabel}:
-                        {d.sponsors.map((s) => (
-                          <span key={s} className="inline-flex items-center gap-1"><Flag iso={state.seats.find((x) => x.id === s)?.iso} name={seatName(state, s)} size={13} />{seatName(state, s)}</span>
-                        ))}
+                    {d.kind === "js" && (
+                      <div className="mt-1 text-[10px] text-[var(--d-muted)]">
+                        {[state.event || "SMJMUN", state.committee.full || state.committee.short, `${cfg.js.one} ${d.code.replace(/^.*\//, "")}`].filter(Boolean).join(" · ")}
+                        {d.subject && <div className="text-[11px] text-[var(--d-ink)]"><b>Subject:</b> {d.subject}</div>}
                       </div>
                     )}
+                    <SeatLine label="Authors" ids={d.authors ?? []} />
+                    <SeatLine label={cfg.sponsorsLabel} ids={d.sponsors} />
+                    {d.status === "rejected" && d.reason && <div className="mt-1 text-[11px] font-semibold text-[var(--d-maroon)]">Rejected: {d.reason}</div>}
                     <div className="mt-1 flex flex-wrap gap-3 text-[11px]">
                       {d.file && <a href={fileUrl(code, seat.token, d.file.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--d-maroon)] hover:underline"><Paperclip size={11} />{d.file.name}</a>}
                       {d.link && <a href={d.link} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 font-semibold text-[var(--d-maroon)] hover:underline"><ExternalLink size={11} />Google Doc</a>}
@@ -106,7 +108,19 @@ export function DocumentsModal({ open, onClose, readOnly }: { open: boolean; onC
                     })()}
                     {mod && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        {d.status === "pending" && <button onClick={() => dispatch({ type: "doc.approve", id: d.id })} className="d-btn d-btn-gold d-btn-sm"><Check size={12} /> Approve</button>}
+                        {d.status === "pending" && <button onClick={() => dispatch({ type: "doc.approve", id: d.id })} className="d-btn d-btn-gold d-btn-sm" data-testid={`approve-${d.code}`}><Check size={12} /> Approve</button>}
+                        {(d.status === "pending" || d.status === "submitted") && (
+                          <button
+                            onClick={() => {
+                              const reason = prompt(`Why is ${d.code} rejected? (e.g. off-topic, not relevant to the agenda)`, "Off-topic");
+                              if (reason !== null) dispatch({ type: "doc.reject", id: d.id, reason });
+                            }}
+                            className="d-btn d-btn-ghost d-btn-sm"
+                            data-testid={`reject-${d.code}`}
+                          >
+                            <X size={12} /> Reject
+                          </button>
+                        )}
                         {(d.status === "submitted" || d.status === "introduced") && (
                           <button onClick={() => { if (dispatch({ type: "intro.open", doc: d.id })) onClose(); }} className="d-btn d-btn-ink d-btn-sm">{d.status === "introduced" ? "Introduce again" : "Introduce"} <ArrowRight size={12} /></button>
                         )}
@@ -123,7 +137,7 @@ export function DocumentsModal({ open, onClose, readOnly }: { open: boolean; onC
           {!readOnly && (
             <div className="mt-4 flex gap-2">
               <button onClick={() => setSubmitting(true)} className="d-btn d-btn-ghost flex-1">+ Submit new {cfg[tab].one}</button>
-              {mod && (
+              {mod && tab !== "js" && (
                 <button
                   title={canVote ? "Open voting" : "Introduce a draft resolution first"}
                   onClick={() => {
@@ -147,13 +161,25 @@ export function SubmitDoc({ kind, onBack }: { kind: DocKind; onBack: () => void 
   const { state, dispatch, code, seat, actor } = useR();
   const cfg = state.settings.docs;
   const [title, setTitle] = useState("");
-  const [sponsors, setSponsors] = useState<string[]>(actor.kind === "delegate" ? [actor.seat] : []);
+  const [subject, setSubject] = useState("");
+  const [authors, setAuthors] = useState<string[]>(actor.kind === "delegate" ? [actor.seat] : []);
+  const [sponsors, setSponsors] = useState<string[]>([]);
   const [link, setLink] = useState("");
   const [file, setFile] = useState<{ id: string; name: string; size: number } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const n = state.docs.filter((d) => d.kind === kind).length + 1;
+  // a delegation can author only one draft resolution (it can still sign others)
+  const authorOf = new Map<string, string>();
+  if (kind === "dr") for (const d of state.docs) if (d.kind === "dr" && d.status !== "rejected") for (const x of d.authors ?? []) authorOf.set(x, d.code);
+  const options = (skip: string[], forAuthors: boolean) =>
+    state.seats
+      .filter((x) => !skip.includes(x.id) && !(forAuthors && authorOf.has(x.id)))
+      .map((x) => ({ id: x.id, name: x.name, iso: x.iso }));
+  const blocked = [...authorOf.keys()];
+  const minAuthors = kind === "js" ? 2 : kind === "dr" ? 1 : 0;
+  const valid = title.trim().length >= 2 && authors.length >= minAuthors && (kind !== "js" || subject.trim());
 
   async function pick(f: File | undefined) {
     if (!f) return;
@@ -170,30 +196,37 @@ export function SubmitDoc({ kind, onBack }: { kind: DocKind; onBack: () => void 
   }
   function submit() {
     setBusy(true);
-    const ok = dispatch({ type: "doc.submit", doc: { id: uid("d"), kind, title, sponsors, link: link.trim(), file } });
-    if (actor.kind !== "chair") toast(state.settings.docs.approve ? "Submitted — waiting for the chairs to approve it." : "Submitted.");
+    const ok = dispatch({ type: "doc.submit", doc: { id: uid("d"), kind, title, subject, authors, sponsors, link: link.trim(), file } });
+    if (ok && actor.kind !== "chair") toast(state.settings.docs.approve || kind === "js" ? "Submitted — waiting for the Executive Board to approve it." : "Submitted.");
     setBusy(false);
     if (ok) onBack();
   }
   return (
-    <div className="p-5">
+    <div className="p-5" data-testid="submit-doc">
       <button onClick={onBack} className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--d-muted)] hover:text-[var(--d-ink)]"><ArrowLeft size={12} /> Back</button>
       <h3 className="text-center text-lg font-black uppercase tracking-tight">Submit {cfg[kind].one}</h3>
       <div className="mt-3 rounded-lg bg-[var(--d-bg-2)] px-3 py-1.5 text-xs"><span className="text-[10px] font-bold uppercase text-[var(--d-muted)]">Document code</span> <b className="ml-2">{cfg[kind].abbr} 1/{n}</b></div>
       <label className="d-label mt-3" htmlFor="dt">Title *</label>
       <input id="dt" className="d-input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} placeholder="e.g. Strengthening international cooperation on…" />
-      <label className="d-label mt-3">{cfg.sponsorsLabel}</label>
-      <SeatSearch below placeholder="Type to filter delegates, Enter to add…" options={state.seats.filter((x) => !sponsors.includes(x.id)).map((x) => ({ id: x.id, name: x.name, iso: x.iso }))} onPick={(id) => setSponsors((s) => [...s, id])} />
-      {sponsors.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {sponsors.map((s) => (
-            <span key={s} className="d-chip">
-              <Flag iso={state.seats.find((x) => x.id === s)?.iso} name={seatName(state, s)} size={14} /> {seatName(state, s)}
-              <button aria-label="Remove sponsor" onClick={() => setSponsors((x) => x.filter((y) => y !== s))}><X size={10} /></button>
-            </span>
-          ))}
-        </div>
+      {kind === "js" && (
+        <>
+          <label className="d-label mt-3" htmlFor="ds">Subject *</label>
+          <input id="ds" className="d-input" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={300} placeholder="Why the delegations are making this statement" />
+        </>
       )}
+      <label className="d-label mt-3">Authors {minAuthors ? `* (at least ${minAuthors})` : ""}</label>
+      <div data-testid="doc-authors">
+        <SeatSearch below placeholder="Type a country, Enter to add…" options={options([...authors, ...sponsors], true)} onPick={(id) => setAuthors((s) => [...s, id])} />
+      </div>
+      <Chips ids={authors} onRemove={(id) => setAuthors((x) => x.filter((y) => y !== id))} />
+      {kind === "dr" && blocked.length > 0 && (
+        <p className="mt-1 text-[10px] text-[var(--d-muted)]">Already authors of another draft (can only sign): {blocked.map((x) => `${seatName(state, x)} (${authorOf.get(x)})`).join(", ")}</p>
+      )}
+      <label className="d-label mt-3">{cfg.sponsorsLabel}</label>
+      <div data-testid="doc-signatories">
+        <SeatSearch below placeholder="Type a country, Enter to add…" options={options([...authors, ...sponsors], false)} onPick={(id) => setSponsors((s) => [...s, id])} />
+      </div>
+      <Chips ids={sponsors} onRemove={(id) => setSponsors((x) => x.filter((y) => y !== id))} />
       <label className="d-label mt-3" htmlFor="gl">Google Docs link <span className="normal-case tracking-normal">(optional)</span></label>
       <input id="gl" className="d-input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://docs.google.com/…" />
       <label className="d-label mt-3">Attachment <span className="normal-case tracking-normal">(optional, recommended)</span></label>
@@ -209,7 +242,35 @@ export function SubmitDoc({ kind, onBack }: { kind: DocKind; onBack: () => void 
         {uploading ? <Spinner /> : file ? <span className="font-semibold text-[var(--d-ink)]"><Paperclip size={12} className="mr-1 inline" />{file.name}</span> : <><Paperclip size={16} className="mb-1" />Click to upload or drag and drop a PDF</>}
         <input ref={input} type="file" accept="application/pdf" hidden onChange={(e) => void pick(e.target.files?.[0])} />
       </div>
-      <button onClick={submit} disabled={busy || uploading || title.trim().length < 2} className="d-btn d-btn-ink d-btn-lg mt-4 w-full">Submit document</button>
+      <button onClick={submit} disabled={busy || uploading || !valid} className="d-btn d-btn-ink d-btn-lg mt-4 w-full" data-testid="doc-submit">Submit document</button>
+    </div>
+  );
+}
+
+function Chips({ ids, onRemove }: { ids: string[]; onRemove: (id: string) => void }) {
+  const { state } = useR();
+  if (!ids.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-1">
+      {ids.map((s) => (
+        <span key={s} className="d-chip">
+          <Flag iso={state.seats.find((x) => x.id === s)?.iso} name={seatName(state, s)} size={14} /> {seatName(state, s)}
+          <button aria-label={`Remove ${seatName(state, s)}`} onClick={() => onRemove(s)}><X size={10} /></button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function SeatLine({ label, ids }: { label: string; ids: string[] }) {
+  const { state } = useR();
+  if (!ids.length) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px] text-[var(--d-muted)]">
+      {label}:
+      {ids.map((s) => (
+        <span key={s} className="inline-flex items-center gap-1"><Flag iso={state.seats.find((x) => x.id === s)?.iso} name={seatName(state, s)} size={13} />{seatName(state, s)}</span>
+      ))}
     </div>
   );
 }

@@ -749,6 +749,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       const seat = seatOf(s, a.id);
       s.seats = s.seats.filter((x) => x.id !== seat.id);
       delete s.att[seat.id];
+      for (const k of Object.keys(s.attDays ?? {})) delete s.attDays![k][seat.id];
       s.gsl.queue = s.gsl.queue.filter((x) => x !== seat.id);
       if (s.gsl.cur?.seat === seat.id) s.gsl.cur = null;
       if (s.floor.k === "mod" || s.floor.k === "tour") {
@@ -1752,6 +1753,10 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       const d = num(a.day, 1, 14, "Day");
       if (d === s.day) return;
       const firstVisit = d > s.day && !s.segs.some((x) => x.day === d);
+      // Each day has its own attendance: park today's roll, bring back the new day's.
+      s.attDays = { ...(s.attDays ?? {}), [s.day]: { ...s.att } };
+      const saved = s.attDays[d];
+      s.att = saved ? { ...saved } : d > s.day || firstVisit ? {} : s.att;
       s.day = d;
       if (firstVisit && (s.phase === "live" || s.phase === "ended")) {
         // A new conference day starts fresh: motions left on the floor lapse,

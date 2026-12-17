@@ -451,7 +451,10 @@ export interface RoomState {
   committee: { short: string; full: string; icon: string | null; topic: string };
   chairs: Chair[];
   seats: Seat[];
+  /** attendance for the conference day the committee is on (see day) */
   att: Record<string, Att>;
+  /** attendance saved for the other conference days, keyed by day number */
+  attDays?: Record<string, Record<string, Att>>;
   everPresent: string[];
   devices: boolean | null;
   moderator: string | null; // chair id holding the gavel

@@ -472,5 +472,26 @@ ok(s.settings.points.ask === true && newRoomState().settings.points.pointMarks =
   void raise;
 }
 
+// ── Attendance is kept separately for each conference day ──
+{
+  const keep = s;
+  s = newRoomState();
+  act({ type: "committee.set", short: "UNHRC", full: "Human Rights", icon: "un", topic: "Privacy" });
+  act({ type: "chairs.set", chairs: [{ id: "c1", name: "Aarush" }] });
+  act({ type: "seats.add", seats: ["India", "Bhutan"].map((n, i) => ({ id: `a${i}`, name: n })) });
+  act({ type: "session.start" });
+  act({ type: "att.all", v: "P" });
+  act({ type: "att.set", id: "a0", v: "PV" });
+  act({ type: "day.set", day: 2 });
+  ok(Object.keys(s.att).length === 0 || Object.values(s.att).every((v) => v === "A"), "Day 2 starts with its own empty roll");
+  act({ type: "att.set", id: "a1", v: "PV" });
+  act({ type: "day.set", day: 1 });
+  ok(s.att.a0 === "PV" && s.att.a1 === "P", "Day 1 roll is exactly as left (not changed by Day 2)");
+  act({ type: "att.set", id: "a1", v: "A" });
+  act({ type: "day.set", day: 2 });
+  ok(s.att.a1 === "PV" && s.att.a0 == null, "Day 2 roll is exactly as left (not changed by Day 1)");
+  s = keep;
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

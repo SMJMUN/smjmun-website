@@ -708,7 +708,13 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     }
     case "chairs.set": {
       const list = Array.isArray(a.chairs) ? a.chairs : [];
-      s.chairs = list.slice(0, 12).map((c: { id: unknown; name: unknown }) => ({ id: id(c.id, "chair id"), name: str(c.name, 60, "Chair name") })).filter((c: { name: string }) => c.name);
+      s.chairs = list
+        .slice(0, 12)
+        .map((c: { id: unknown; name: unknown; role?: unknown }) => {
+          const role = optStr(c.role, 40);
+          return { id: id(c.id, "chair id"), name: str(c.name, 60, "Chair name"), ...(role ? { role } : {}) };
+        })
+        .filter((c: { name: string }) => c.name);
       if (s.moderator && !s.chairs.some((c) => c.id === s.moderator)) s.moderator = null;
       return;
     }

@@ -21,7 +21,11 @@ const seat = z.object({
 const committee = z.object({
   short: z.string().trim().min(1).max(60),
   topic: z.string().trim().max(200).default(""),
-  chairs: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
+  // plain names (allotment sheets, older clients) or { name, role } from the setup form
+  chairs: z
+    .array(z.union([z.string().trim().min(1).max(60), z.object({ name: z.string().trim().min(1).max(60), role: z.string().trim().max(40).optional() })]))
+    .max(12)
+    .default([]),
   seats: z.array(seat).max(400).default([]),
 });
 const schema = z.object({
@@ -46,7 +50,7 @@ export const POST = route(async (request) => {
     const now = Date.now();
     try {
       state = apply(state, { type: "committee.set", short: preset?.short ?? c.short, full: preset?.full ?? "", icon: preset?.icon ?? "un", topic: c.topic }, { now, actor: sys });
-      state = apply(state, { type: "chairs.set", chairs: c.chairs.map((name) => ({ id: uid("c"), name })) }, { now, actor: sys });
+      state = apply(state, { type: "chairs.set", chairs: c.chairs.map((x) => (typeof x === "string" ? { id: uid("c"), name: x } : { id: uid("c"), name: x.name, role: x.role })) }, { now, actor: sys });
       state = apply(state, { type: "seats.add", seats: c.seats.map((x) => ({ id: uid("s"), ...x })) }, { now, actor: sys });
       if (body.event) state = apply(state, { type: "event.set", event: body.event }, { now, actor: sys });
     } catch (e) {

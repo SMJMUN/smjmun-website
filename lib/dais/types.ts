@@ -21,6 +21,8 @@ export interface Seat {
 export interface Chair {
   id: string;
   name: string;
+  /** Executive Board position, e.g. "Chairperson", "Vice-Chair", "Rapporteur" */
+  role?: string;
 }
 
 /** A pausable countdown. remaining = dur - used - (at ? now - at : 0). */

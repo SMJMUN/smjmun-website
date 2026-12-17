@@ -252,8 +252,14 @@ function DelegateBlock({ x }: { x: DelegateRecord }) {
           </tbody>
         </table>
       )}
-      {(x.motionsRaised.length > 0 || x.amends.length > 0 || x.votes.some((v) => v.ballot)) && (
+      {(x.motionsRaised.length > 0 || x.amends.length > 0 || x.votes.some((v) => v.ballot) || x.floor.length > 0) && (
         <div className="mt-1 text-[11px]">
+          {x.floor.length > 0 && (
+            <div>
+              <b>Yields, points &amp; EB remarks:</b>{" "}
+              {x.floor.map((f) => `Day ${f.day}: ${f.what}${f.pts ? ` (${f.pts > 0 ? "+" : ""}${f.pts})` : ""}${f.remarks.filter((r) => r.text).map((r) => ` “${r.text}”`).join("")}`).join("; ")}
+            </div>
+          )}
           {x.motionsRaised.length > 0 && <div><b>Motions raised:</b> {x.motionsRaised.map((m) => `${m.title} (${m.outcome})`).join("; ")}</div>}
           {x.amends.length > 0 && <div><b>Amendments:</b> {x.amends.map((a) => `${a.code} ${a.doc} §${a.clause} (${a.status})`).join("; ")}</div>}
           {x.votes.some((v) => v.ballot) && <div><b>Votes:</b> {x.votes.filter((v) => v.ballot).map((v) => `${v.title}: ${BALLOT_LABEL[v.ballot!]}`).join("; ")}</div>}

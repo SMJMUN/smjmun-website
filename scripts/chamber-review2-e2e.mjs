@@ -110,6 +110,8 @@ try {
   await shot(page, "01-mod-extended");
 
   step("Edit the motion on the floor");
+  // the marks card for the speech that just ended (step 3) has its own Save
+  if (await page.getByTestId("speech-marks").count()) await page.getByRole("button", { name: "Skip marks" }).click();
   await page.getByTestId("motion-edit").first().click();
   const agenda = page.locator(".d-pop input.d-input").first();
   await agenda.fill("Cyber security");

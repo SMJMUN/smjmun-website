@@ -187,6 +187,7 @@ function VoteMotions({ onClose, onRaise, onEdit }: { onClose: () => void; onRais
   const m = motions.find((x) => x.id === sel) ?? motions[0];
   const drag = useRef<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const [askPin, setAskPin] = useState<string | null>(null);
   if (!m)
     return (
       <div className="p-8 text-center">
@@ -196,6 +197,14 @@ function VoteMotions({ onClose, onRaise, onEdit }: { onClose: () => void; onRais
     );
   const needs = motionNeeds(state, m);
   const idx = motions.indexOf(m);
+  const accept = (pin?: "first" | "last") => {
+    const others = motions.length - 1;
+    if (dispatch({ type: "motion.accept", id: m.id, ...(pin ? { pin } : {}) })) {
+      if (others > 0) toast(`${motionLabel(state, m)} passed. ${others === 1 ? "The other motion on the floor" : `The other ${others} motions on the floor`} failed automatically.`);
+      setAskPin(null);
+      onClose();
+    }
+  };
   return (
     <div className="p-5 sm:p-6">
       <div className="mb-4 flex items-center justify-between">
@@ -228,22 +237,31 @@ function VoteMotions({ onClose, onRaise, onEdit }: { onClose: () => void; onRais
             <b>Needs {needs.needed} of {needs.of}</b>
           </div>
           {motions.length > 1 && <p className="mt-2 text-[11px] text-[var(--d-muted)]">If this passes, the other {motions.length - 1} motion{motions.length === 2 ? "" : "s"} on the floor fail automatically.</p>}
-          <div className="mt-auto flex gap-2 pt-5">
-            <button
-              onClick={() => {
-                const others = motions.length - 1;
-                if (dispatch({ type: "motion.accept", id: m.id })) {
-                  if (others > 0) toast(`${motionLabel(state, m)} passed. ${others === 1 ? "The other motion on the floor" : `The other ${others} motions on the floor`} failed automatically.`);
-                  onClose();
-                }
-              }}
-              className="d-btn d-btn-gold d-btn-lg flex-1"
-            >
-              <Check size={15} /> Accept
-            </button>
-            <button onClick={() => dispatch({ type: "motion.reject", id: m.id })} className="d-btn d-btn-lg flex-1 bg-[var(--d-maroon-soft)] text-[var(--d-maroon)] hover:bg-[#f0d2cf]"><X size={15} /> Reject</button>
-            <button onClick={() => onEdit({ id: m.id, type: m.type, topic: m.topic, name: m.name, by: m.by, total: m.total, per: m.per, order: m.order })} className="d-btn d-btn-ghost d-btn-lg">Edit</button>
-          </div>
+          {askPin === m.id && m.by ? (
+            <div className="mt-auto pt-5" data-testid="proposer-pin">
+              <p className="mb-2 text-sm font-semibold">Would {seatName(state, m.by)} like to speak first or last?</p>
+              <div className="flex gap-2">
+                <button onClick={() => accept("first")} className="d-btn d-btn-gold d-btn-lg flex-1">First</button>
+                <button onClick={() => accept("last")} className="d-btn d-btn-gold d-btn-lg flex-1">Last</button>
+                <button onClick={() => setAskPin(null)} className="d-btn d-btn-ghost d-btn-lg">Back</button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-auto flex gap-2 pt-5">
+              <button
+                onClick={() => {
+                  // SMJMUN: in a moderated caucus the proposer chooses to speak first or last
+                  if (m.type === "mod" && m.by && presentSeats(state).some((x) => x.id === m.by)) setAskPin(m.id);
+                  else accept();
+                }}
+                className="d-btn d-btn-gold d-btn-lg flex-1"
+              >
+                <Check size={15} /> Accept
+              </button>
+              <button onClick={() => dispatch({ type: "motion.reject", id: m.id })} className="d-btn d-btn-lg flex-1 bg-[var(--d-maroon-soft)] text-[var(--d-maroon)] hover:bg-[#f0d2cf]"><X size={15} /> Reject</button>
+              <button onClick={() => onEdit({ id: m.id, type: m.type, topic: m.topic, name: m.name, by: m.by, total: m.total, per: m.per, order: m.order })} className="d-btn d-btn-ghost d-btn-lg">Edit</button>
+            </div>
+          )}
         </div>
         <div className="flex flex-col rounded-2xl border border-[var(--d-line)] bg-[var(--d-paper)] p-2">
           <ul className="d-scroll max-h-[360px] flex-1 space-y-1.5 overflow-y-auto p-1">

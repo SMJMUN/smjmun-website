@@ -39,7 +39,19 @@ export interface Slot {
   sp: string;
   /** seat that yielded its time to this speaker */
   from?: string;
+  /** ms of `extra` that came from a yield (shown as "+1:30 yielded") */
+  yielded?: number;
+  /** this speaker yielded to questions or comments (GSL): the yield record */
+  yieldTo?: { id: string; kind: "questions" | "comments" };
 }
+
+/** GSL yields (SMJMUN rules: yields happen only in the GSL). */
+export type YieldKind = "next" | "chair" | "questions" | "comments";
+/** Points raised from the floor. */
+export type PointKind = "ppp" | "ppi" | "poi" | "poc";
+/** When a delegate owes a source for a Point of Information. */
+export type SourceDue = { day: number } | { at: number };
+export type PointStatus = "ok" | "pending" | "given" | "deducted" | "remarked" | "waived";
 
 export interface SpeakerList {
   queue: string[];
@@ -220,6 +232,11 @@ export type LogEntry =
   | { t: "speech"; id: string; seat: string; mode: "gsl" | "mod" | "tour" | "cotw" | "rtr" | "yield" | "rights"; ms: number; at: number; seg: string; allot?: number; day?: number }
   | { t: "motion"; id: string; type: MotionType; title: string; by: string | null; outcome: "pending" | "passed" | "failed" | "withdrawn"; at: number; seg: string; detail: string; total?: number; per?: number; topic?: string; day?: number }
   | { t: "doc"; id: string; doc: string; kind: DocKind; seats: string[]; at: number; day?: number }
+  | { t: "yield"; id: string; kind: YieldKind; seat: string; to: string[]; sp: string; ms: number; at: number; seg: string; day?: number }
+  /** by = seat that raised the point; on = seat it was raised on (owes the source for a POI) */
+  | { t: "point"; id: string; kind: PointKind; by: string | null; on: string | null; source: string | null; due: SourceDue | null; status: PointStatus; marks: number; note: string; at: number; settledAt?: number; seg: string; day?: number }
+  /** EB remark on a delegate outside a speech (yield questions, unmod, points); pts also went into adj */
+  | { t: "remark"; id: string; seat: string; text: string; pts: number; ctx: string; ref: string | null; by: string; at: number; seg: string; day?: number }
   | { t: "vote"; id: string; doc: string | null; title: string; outcome: VoteResult["outcome"]; at: number; amend?: string | null; ballots?: Record<string, Ballot>; yes?: number; no?: number; abs?: number; day?: number };
 
 export interface Segment {
@@ -276,6 +293,12 @@ export interface Settings {
     src: Record<ScoreKey, { on: boolean; pts: number }>;
     blend: number; // % objective (0..100)
     quality: { on: boolean; factors: QualityFactor[]; max: number };
+    /** ask the EB for marks after each GSL / mod caucus speech */
+    ask: boolean;
+    /** marks for a Point of Parliamentary Inquiry or Clarification (ROP) */
+    pointMarks: number;
+    /** marks taken off when a Point of Information source never arrives */
+    sourcePenalty: number;
   };
 }
 

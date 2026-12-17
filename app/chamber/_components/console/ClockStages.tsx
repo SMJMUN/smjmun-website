@@ -9,6 +9,7 @@ import { useIsModerator, useR } from "../ctx";
 import { useNow } from "../../_lib/store";
 import { useT } from "../../_lib/i18n";
 import { TimeBar, TimeText } from "./timers";
+import { UnmodRemarkButton } from "./FloorRemarks";
 
 export function ExtendPopover({ open, onClose, anchor }: { open: boolean; onClose: () => void; anchor: React.RefObject<HTMLElement | null> }) {
   const { dispatch } = useR();
@@ -153,6 +154,12 @@ export function UnmodStage() {
       <TimeText t={f.timer} className="text-[22vw] leading-none sm:text-[150px]" />
       <TimeBar t={f.timer} className="mt-3 w-[min(420px,80%)]" />
       {mod && <div className="mt-6"><ClockControls running={run} /></div>}
+      {mod && (
+        <div className="mt-4 flex flex-col items-center gap-1">
+          <UnmodRemarkButton ctx={`Unmoderated caucus${f.m.topic ? `: ${f.m.topic}` : ""}`} />
+          <p className="text-[10px] text-[var(--d-muted)]">Tip: click a delegation in the sidebar to write a remark.</p>
+        </div>
+      )}
     </div>
   );
 }

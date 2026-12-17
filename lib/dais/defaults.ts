@@ -59,6 +59,10 @@ export const DEFAULT_SETTINGS: Settings = {
       drPassed: { on: true, pts: 10 },
     },
     blend: 100,
+    // SMJMUN: the founder's marks matrix will replace these defaults
+    ask: true,
+    pointMarks: 1,
+    sourcePenalty: 1,
     quality: {
       on: true,
       max: 10,

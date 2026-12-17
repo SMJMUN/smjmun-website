@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleHelp, ClipboardCheck, FileText, Gavel, MessageCircle, PanelLeftOpen, QrCode, Settings as Cog, Trophy, Power, Eye } from "lucide-react";
+import { CircleHelp, ClipboardCheck, FileText, Gavel, Hand, MessageCircle, PanelLeftOpen, QrCode, Settings as Cog, Trophy, Power, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconBtn } from "../ui";
 import { useIsModerator, useR } from "../ctx";
@@ -21,8 +21,12 @@ import { SoundWatcher } from "./timers";
 import { ChatPanel, useUnread } from "../Chat";
 import { AnnounceBanner, DayChip } from "../Announce";
 import { MicButton, MicRequestBanner, MicSync } from "./RoomMic";
+import { OverdueSources, PointsModal } from "./Points";
+import { RemarkModal, SpeechMarksCard } from "./FloorRemarks";
+import { pendingSources } from "@/lib/dais/derive";
+import { useNow } from "../../_lib/store";
 
-type Modal = null | "motions" | "docs" | "settings" | "score" | "code" | "chat" | "tutorial";
+type Modal = null | "motions" | "points" | "docs" | "settings" | "score" | "code" | "chat" | "tutorial";
 
 /** Per-browser UI preference. The console only renders client-side (after the room loads), so reading storage on init is safe. */
 function useStored(key: string, initial: number) {
@@ -111,6 +115,8 @@ export function Console() {
     stage = k === "gsl" || k === "mod" || k === "tour" ? <SpeakerStage /> : k === "unmod" ? <UnmodStage /> : k === "cotw" ? <CotwStage /> : <NoticeStage />;
   }
   const pendingDocs = state.docs.filter((d) => d.status === "pending").length;
+  const now = useNow();
+  const owed = pendingSources(state, now);
   const waiting = Object.values(state.members).filter((m) => m.status === "waiting").length;
 
   return (
@@ -142,6 +148,9 @@ export function Console() {
             <nav className="d-tray" data-tour="tabs" aria-label="Committee">
               <Tab active={rollcall} onClick={() => { setRollcall(!rollcall); if (collapsed) setCollapsed(0); if (window.innerWidth < 768) setMobileSide(true); }} icon={<ClipboardCheck size={14} />}>{t("rollCall")}</Tab>
               <Tab onClick={() => setModal("motions")} icon={<Gavel size={14} />} badge={state.motions.length}>{t("motions")}</Tab>
+              {actor.kind === "chair" && (
+                <Tab onClick={() => setModal("points")} icon={<Hand size={14} />} badge={owed.length || undefined}>Points</Tab>
+              )}
               <Tab onClick={() => setModal("docs")} icon={<FileText size={14} />} badge={pendingDocs || undefined}>{t("documents")}</Tab>
             </nav>
           </div>
@@ -184,6 +193,7 @@ export function Console() {
         <div className="relative z-[1] min-h-0 flex-1">
           {stage}
           {!showCommenter && !state.vote && <AsideCard />}
+          {!showCommenter && !state.vote && <SpeechMarksCard />}
         </div>
       </main>
       {/* mobile sidebar */}
@@ -196,6 +206,9 @@ export function Console() {
         </div>
       )}
       <MotionsModal open={modal === "motions"} onClose={close} />
+      <PointsModal open={modal === "points"} onClose={close} />
+      <RemarkModal />
+      {modal === null && <OverdueSources />}
       <DocumentsModal open={modal === "docs"} onClose={close} />
       <SettingsModal open={modal === "settings"} onClose={close} initial={waiting ? "people" : "access"} />
       <ScoreboardModal open={modal === "score"} onClose={close} />

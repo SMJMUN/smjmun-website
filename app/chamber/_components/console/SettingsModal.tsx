@@ -365,6 +365,15 @@ function Points() {
             <div className="flex justify-between"><span className="font-semibold">Rating scale max</span><b className="tnum">0–{p.quality.max}</b></div>
             <input type="range" min={2} max={100} value={p.quality.max} onChange={(e) => patch("points", { quality: { ...p.quality, max: Number(e.target.value) } })} className="w-full accent-[var(--d-maroon)]" aria-label="Rating scale maximum" />
           </div>
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] px-3 py-2 text-xs">Ask for marks after each speech <Toggle on={p.ask} onChange={(v) => patch("points", { ask: v })} /></div>
+          <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] px-3 py-2 text-xs">
+            <span>Marks for a Parliamentary Inquiry / Clarification (ROP)</span>
+            <input type="number" min={0} max={100} value={p.pointMarks} onChange={(e) => patch("points", { pointMarks: Number(e.target.value) })} className="d-input !w-16 !py-1 text-center text-xs" aria-label="Marks for a point" />
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] px-3 py-2 text-xs">
+            <span>Marks taken off for a missing Point of Information source</span>
+            <input type="number" min={0} max={100} value={p.sourcePenalty} onChange={(e) => patch("points", { sourcePenalty: Number(e.target.value) })} className="d-input !w-16 !py-1 text-center text-xs" aria-label="Marks taken off for a missing source" />
+          </div>
         </div>
       </div>
     </div>

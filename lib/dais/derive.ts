@@ -1,6 +1,6 @@
 import { P5, findCountry } from "./countries";
 import { SCORE_LABELS } from "./defaults";
-import type { Ballot, Motion, RoomState, ScoreKey, Seat, Timer, Vote, VoteResult } from "./types";
+import type { Ballot, LogEntry, Motion, PointKind, RoomState, ScoreKey, Seat, SourceDue, Timer, Vote, VoteResult, YieldKind } from "./types";
 
 // ─── Timers ───────────────────────────────────────────────────────
 
@@ -119,6 +119,62 @@ export function repeatMessage(s: RoomState, e: MotionLog) {
 /** Today's "motion to begin the formal session", once recorded. */
 export function openingMotion(s: RoomState): MotionLog | null {
   return (s.log.find((x) => x.t === "motion" && x.id === `open-${s.day}`) as MotionLog | undefined) ?? null;
+}
+
+// ─── Yields and points (GSL / floor) ──────────────────────────────
+
+export const POINT_NAMES: Record<PointKind, string> = {
+  ppp: "Point of Personal Privilege",
+  ppi: "Point of Parliamentary Inquiry",
+  poi: "Point of Information",
+  poc: "Point of Clarification",
+};
+export const YIELD_NAMES: Record<YieldKind, string> = {
+  next: "Yield to the next speaker",
+  chair: "Yield to the Executive Board",
+  questions: "Yield to questions",
+  comments: "Yield to comments",
+};
+export type PointLog = Extract<LogEntry, { t: "point" }>;
+export type YieldLog = Extract<LogEntry, { t: "yield" }>;
+
+const listNames = (s: RoomState, ids: string[]) => ids.map((x) => seatName(s, x)).join(", ");
+
+/** One line for the activity feed / report. */
+export function yieldText(s: RoomState, e: YieldLog) {
+  const who = seatName(s, e.seat);
+  if (e.kind === "next") return `${who} yielded ${fmt(e.ms)} to the next speaker${e.to[0] ? `, ${seatName(s, e.to[0])}` : ""}`;
+  if (e.kind === "chair") return `${who} yielded to the Executive Board`;
+  const kind = e.kind === "questions" ? "questions" : "comments";
+  return `${who} yielded to ${kind}${e.to.length ? ` from ${listNames(s, e.to)}` : ""}`;
+}
+
+export function pointText(s: RoomState, e: PointLog) {
+  const by = e.by ? ` by ${seatName(s, e.by)}` : "";
+  const on = e.on ? ` on ${seatName(s, e.on)}` : "";
+  const src =
+    e.kind !== "poi" ? "" :
+    e.status === "given" ? ` · source: ${e.source}` :
+    e.status === "pending" ? " · source pending" :
+    e.status === "deducted" ? " · source never given, marks deducted" :
+    e.status === "remarked" ? " · source never given, remark written" :
+    e.status === "waived" ? " · source never given, let go" : "";
+  return `${POINT_NAMES[e.kind]}${by}${on}${src}${e.marks > 0 ? ` · +${e.marks}` : ""}`;
+}
+
+/** When a pending source is due, in words. */
+export function dueText(d: SourceDue | null) {
+  if (!d) return "";
+  if ("day" in d) return `by the end of Day ${d.day}`;
+  return `by ${new Date(d.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}
+
+/** Points of Information still waiting for a source; overdue ones first. */
+export function pendingSources(s: RoomState, now: number) {
+  return s.log
+    .filter((e): e is PointLog => e.t === "point" && e.status === "pending")
+    .map((e) => ({ e, overdue: !!e.due && ("day" in e.due ? s.day > e.due.day : now > e.due.at) }))
+    .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.e.at - b.e.at);
 }
 
 export function speakersFit(total: number, per: number) {

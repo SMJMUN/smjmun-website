@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Activity, ArrowLeft, Building2, CalendarDays, Copy, FileBarChart, FileText, Gavel, ListOrdered, Megaphone, MessageSquare, Mic, Send, Users, Vote as VoteIcon,
+  Activity, ArrowLeft, Building2, CalendarDays, Copy, CornerUpRight, Hand, NotebookPen, FileBarChart, FileText, Gavel, ListOrdered, Megaphone, MessageSquare, Mic, Send, Users, Vote as VoteIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { migrate } from "@/lib/dais/defaults";
-import { BALLOT_LABEL, fmt, fmtSec, motionLabel, remaining, scoreboard, seatName, tally } from "@/lib/dais/derive";
+import { BALLOT_LABEL, fmt, fmtSec, motionLabel, pointText, remaining, scoreboard, seatName, tally, yieldText } from "@/lib/dais/derive";
 import { describeMotion } from "@/lib/dais/engine";
 import type { Ballot, LogEntry, RoomState, Seat, Timer } from "@/lib/dais/types";
 import { Brand } from "../../_components/Brand";
@@ -542,10 +542,13 @@ function Feed({ s }: { s: RoomState }) {
       );
     }
     if (e.t === "motion") return <><b>{e.title}</b> {e.by ? `by ${seatName(s, e.by)} ` : ""}<span className={cn("rounded px-1 text-[9px] font-bold uppercase", e.outcome === "passed" ? "bg-emerald-700 text-white" : e.outcome === "failed" ? "bg-[var(--d-maroon)] text-white" : "bg-[var(--d-bg-2)]")}>{e.outcome}</span></>;
+    if (e.t === "yield") return <>{yieldText(s, e)}</>;
+    if (e.t === "point") return <>{pointText(s, e)}</>;
+    if (e.t === "remark") return <>EB remark on <b>{seatName(s, e.seat)}</b> · {e.ctx}{e.pts ? ` · ${e.pts > 0 ? "+" : ""}${e.pts}` : ""}</>;
     if (e.t === "doc") return <>Document submitted{e.seats.length ? ` · ${e.seats.map((x) => seatName(s, x)).slice(0, 3).join(", ")}` : ""}</>;
     return <>Vote: <b>{e.title}</b> → <b className="uppercase">{e.outcome}</b>{e.yes != null ? ` (${e.yes}–${e.no}–${e.abs})` : ""}</>;
   };
-  const icon = (e: LogEntry) => (e.t === "speech" ? Mic : e.t === "motion" ? Gavel : e.t === "doc" ? FileText : VoteIcon);
+  const icon = (e: LogEntry) => (e.t === "speech" ? Mic : e.t === "motion" ? Gavel : e.t === "doc" ? FileText : e.t === "vote" ? VoteIcon : e.t === "yield" ? CornerUpRight : e.t === "point" ? Hand : NotebookPen);
   return (
     <section className="d-deck !p-4" data-testid="mon-feed">
       <h3 className="flex items-center gap-2 text-sm font-extrabold"><MessageSquare size={14} className="text-[var(--d-gold-2)]" /> Activity</h3>

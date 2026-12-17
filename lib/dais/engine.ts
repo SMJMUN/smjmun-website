@@ -5,12 +5,13 @@
  */
 import { findCountry } from "./countries";
 import {
-  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, presentSeats, remaining, repeatMessage, repeatOf,
+  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, POINT_NAMES, presentSeats, remaining, repeatMessage, repeatOf,
   resetT, startT, vetoHolders, votingSeats,
 } from "./derive";
 import { migrate } from "./defaults";
 import type {
-  Actor, Amendment, Ballot, Doc, Floor, LogEntry, Motion, MotionType, RoomState, Seat, Segment, Settings, Slot, SpeakerList, Vote,
+  Actor, Amendment, Ballot, Doc, Floor, LogEntry, Motion, MotionType, PointStatus, RoomState, Seat, Segment, Settings, Slot, SourceDue, SpeakerList,
+  Vote, YieldKind,
 } from "./types";
 
 export class EngineError extends Error {
@@ -206,7 +207,7 @@ function orderSeats(s: RoomState, order: Motion["order"], first: string | null):
   return ids;
 }
 
-function acceptMotion(s: RoomState, m: Motion, now: number) {
+function acceptMotion(s: RoomState, m: Motion, now: number, pin?: unknown) {
   const title = motionLabel(s, m);
   if (m.type === "close") {
     // Closure of debate: move straight into voting on the next introduced draft.
@@ -222,7 +223,8 @@ function acceptMotion(s: RoomState, m: Motion, now: number) {
     case "mod": {
       const list: SpeakerList = { queue: [], cur: null, sec: m.per, pin: null };
       s.floor = { k: "mod", m, list, total: newTimer(m.total * 1000) };
-      const p = s.settings.motions.proposer;
+      // the proposer chooses to speak first or last (asked by the EB when the motion passes)
+      const p = pin === "first" || pin === "last" || pin === "none" ? pin : s.settings.motions.proposer;
       if (by && (s.att[by] === "P" || s.att[by] === "PV")) {
         if (p === "first") list.cur = slotFor(s, "mod", list, by, now);
         else if (p === "last") {
@@ -419,6 +421,43 @@ function undoVoteResult(s: RoomState, v: Vote) {
   v.result = null;
 }
 
+// ─── Yields, points, remarks ──────────────────────────────────────
+
+type YieldE = Extract<LogEntry, { t: "yield" }>;
+type PointE = Extract<LogEntry, { t: "point" }>;
+
+const chairOf = (actor: Actor) => (actor.kind === "chair" ? actor.chair : "");
+
+/** Delegations named in a yield (no limit), present, without the speaker. */
+function seatList(s: RoomState, v: unknown, not: string): string[] {
+  if (v == null) return [];
+  if (!Array.isArray(v)) fail("Choose the delegations.");
+  const out: string[] = [];
+  for (const x of (v as unknown[]).slice(0, MAX_SEATS)) {
+    const seat = seatOf(s, x);
+    if (seat.id === not || out.includes(seat.id)) continue;
+    out.push(seat.id);
+  }
+  return out;
+}
+
+function pointOf(s: RoomState, pid: unknown): PointE {
+  const k = id(pid, "point");
+  const e = s.log.find((x): x is PointE => x.t === "point" && x.id === k);
+  if (!e) fail("That point is no longer on record.");
+  return e as PointE;
+}
+
+/** { day } = by the end of that conference day; { at } = by a clock time. */
+function parseDue(v: unknown, fallbackDay: number): SourceDue {
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    if (o.at != null) return { at: num(o.at, 0, 9e15, "Due time") };
+    if (o.day != null) return { day: num(o.day, 1, 30, "Due day") };
+  }
+  return { day: fallbackDay };
+}
+
 // ─── Settings ─────────────────────────────────────────────────────
 
 const SETTINGS_SECTIONS = ["access", "sound", "clock", "motions", "docs", "voting", "points"] as const;
@@ -443,6 +482,8 @@ function patchSettings(s: RoomState, section: unknown, value: unknown) {
   st.sound.knockAt = Math.min(120, Math.max(0, Math.round(st.sound.knockAt)));
   st.points.blend = Math.min(100, Math.max(0, Math.round(st.points.blend)));
   st.points.quality.max = Math.min(100, Math.max(2, Math.round(st.points.quality.max)));
+  st.points.pointMarks = Math.min(100, Math.max(0, Math.round(st.points.pointMarks)));
+  st.points.sourcePenalty = Math.min(100, Math.max(0, Math.round(st.points.sourcePenalty)));
   st.docs.wp.max = Math.max(0, Math.round(st.docs.wp.max));
   st.docs.dr.max = Math.max(0, Math.round(st.docs.dr.max));
   if (![0, 0.25, 0.34, 0.5].includes(st.voting.quorum)) st.voting.quorum = 0;
@@ -452,7 +493,7 @@ function patchSettings(s: RoomState, section: unknown, value: unknown) {
 
 // ─── Permissions ──────────────────────────────────────────────────
 
-const MODERATOR_ONLY = /^(q\.|sp\.|gsl\.|aside\.|rtr\.|motion\.|caucus\.|clock\.|cotw\.|intro\.|vote\.(?!cast)|amend\.(vote|record)|session\.(begin|motion)|att\.all|day\.set)/;
+const MODERATOR_ONLY = /^(q\.|sp\.|gsl\.|aside\.|rtr\.|motion\.|caucus\.|clock\.|cotw\.|intro\.|vote\.(?!cast)|amend\.(vote|record)|session\.(begin|motion)|yield\.|point\.|att\.all|day\.set)/;
 
 export function checkPermission(s: RoomState, a: Action, actor: Actor) {
   if (actor.kind === "system") return;
@@ -736,27 +777,127 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       return;
     }
     case "sp.yield": {
+      // SMJMUN rules: yields happen only in the GSL.
       const { list, mode } = listFor(s, a.list);
+      if (mode !== "gsl") fail("Yields are only allowed in the General Speakers' List.");
       const cur = list.cur;
       if (!cur) fail("No one is speaking.");
+      if (cur!.yieldTo) fail("This speaker has already yielded.");
       const left = Math.max(0, remaining(cur!.timer, now));
       const yielder = cur!.seat;
-      finishCur(s, mode, list, now);
-      if (a.to === "next") {
-        const nxt = list.queue.shift();
+      const kind = a.to === "next" || a.to === "chair" || a.to === "questions" || a.to === "comments" ? (a.to as YieldKind) : fail("Choose how the delegate yields.");
+      const yid = nid(s);
+      const entry: YieldE = { t: "yield", id: yid, kind, seat: yielder, to: [], sp: cur!.sp, ms: left, at: now, seg: segId(s), day: s.day };
+      if (kind === "next") {
+        const nxt = list.queue[0];
         if (!nxt) fail("There is no next speaker to yield to.");
-        list.cur = slotFor(s, mode, list, nxt!, now, left, yielder);
-      } else if (a.to === "chair") {
+        entry.to = [nxt];
+        finishCur(s, mode, list, now);
+        list.queue.shift();
+        list.cur = slotFor(s, mode, list, nxt, now, left, yielder);
+        list.cur.yielded = left;
+      } else if (kind === "chair") {
+        finishCur(s, mode, list, now);
         const nxt = list.queue.shift();
         if (nxt) list.cur = slotFor(s, mode, list, nxt, now);
       } else {
-        const to = seatOf(s, a.to);
-        requirePresent(s, to);
-        finishAside(s, now);
-        s.aside = { kind: "yield", seat: to.id, from: yielder, timer: newTimer(left), sp: nid(s) };
-        const nxt = list.queue.shift();
-        if (nxt) list.cur = slotFor(s, mode, list, nxt, now);
+        // questions / comments: the speaker stays on the floor and uses the time left
+        entry.to = seatList(s, a.seats, yielder);
+        cur!.yieldTo = { id: yid, kind };
       }
+      s.log.push(entry);
+      return;
+    }
+    case "yield.who": {
+      const e = s.log.find((x): x is YieldE => x.t === "yield" && x.id === a.id);
+      if (!e) fail("That yield is no longer on record.");
+      if (e!.kind !== "questions" && e!.kind !== "comments") fail("Only yields to questions or comments list delegates.");
+      e!.to = seatList(s, a.seats, e!.seat);
+      return;
+    }
+
+    // ── Points from the floor ──────────────────────────────────────
+    case "point.raise": {
+      const kind = (["ppp", "ppi", "poi", "poc"] as const).find((k) => k === a.kind) ?? fail("Choose the point.");
+      const by = a.by == null ? null : seatOf(s, a.by).id;
+      const on = a.on == null ? null : seatOf(s, a.on).id;
+      const source = optStr(a.source, 200) || null;
+      let status: PointStatus = "ok";
+      let due: SourceDue | null = null;
+      if (kind === "poi") {
+        if (!on) fail("Who does the Point of Information ask for a source?");
+        if (source) status = "given";
+        else {
+          status = "pending";
+          due = parseDue(a.due, s.day + 1);
+        }
+      }
+      const marks = kind === "ppi" || kind === "poc" ? num(a.marks ?? 0, 0, 100, "Marks") : 0;
+      const pid = typeof a.id === "string" ? id(a.id, "point") : nid(s);
+      if (s.log.some((x) => x.t === "point" && x.id === pid)) fail("That point is already on record.");
+      s.log.push({ t: "point", id: pid, kind, by, on, source, due, status, marks, note: optStr(a.note, 500), at: now, seg: segId(s), day: s.day, ...(status === "given" ? { settledAt: now } : {}) });
+      if (marks && by) s.adj.push({ id: nid(s), seat: by, pts: marks, reason: `${POINT_NAMES[kind]} (ROP)`, at: now, by: chairOf(actor) });
+      return;
+    }
+    case "point.marks": {
+      // marks asked after the point was recorded (the EB's pop-up)
+      const e = pointOf(s, a.id);
+      if (e.kind !== "ppi" && e.kind !== "poc") fail("Only Parliamentary Inquiry and Clarification carry marks.");
+      if (!e.by) fail("Record who raised the point first.");
+      const marks = num(a.marks, 0, 100, "Marks");
+      const diff = marks - e.marks;
+      e.marks = marks;
+      if (diff) s.adj.push({ id: nid(s), seat: e.by!, pts: diff, reason: `${POINT_NAMES[e.kind]} (ROP)`, at: now, by: chairOf(actor) });
+      return;
+    }
+    case "point.source": {
+      const e = pointOf(s, a.id);
+      if (e.kind !== "poi") fail("Only a Point of Information asks for a source.");
+      e.source = str(a.source, 200, "Source");
+      if (!e.source) fail("Write the source.");
+      e.status = "given";
+      e.settledAt = now;
+      return;
+    }
+    case "point.due": {
+      const e = pointOf(s, a.id);
+      if (e.status !== "pending") fail("That source is not pending.");
+      e.due = parseDue(a.due, s.day + 1);
+      return;
+    }
+    case "point.settle": {
+      // source never came: take marks off, write a remark, or let it go
+      const e = pointOf(s, a.id);
+      if (e.status !== "pending") fail("That source is not pending.");
+      const how = a.how === "deduct" || a.how === "remark" || a.how === "waive" ? a.how : fail("Choose what to do.");
+      const text = optStr(a.remark, 500);
+      const owner = e.on!;
+      if (how === "deduct") {
+        const pts = num(a.pts ?? s.settings.points.sourcePenalty, 1, 100, "Marks");
+        s.adj.push({ id: nid(s), seat: owner, pts: -pts, reason: `No source for a Point of Information${text ? ` · ${text}` : ""}`.slice(0, 200), at: now, by: chairOf(actor) });
+        e.status = "deducted";
+        e.marks = -pts;
+      } else if (how === "remark") {
+        if (!text) fail("Write the remark.");
+        e.status = "remarked";
+      } else e.status = "waived";
+      if (text) e.note = text;
+      if (text && how !== "deduct") s.log.push({ t: "remark", id: nid(s), seat: owner, text, pts: 0, ctx: "Point of Information: source not given", ref: e.id, by: chairOf(actor), at: now, seg: segId(s), day: s.day });
+      e.settledAt = now;
+      return;
+    }
+
+    // ── EB remark on a delegate outside a speech ───────────────────
+    case "remark.add": {
+      if (actor.kind !== "chair") fail("Only the Executive Board can write remarks.");
+      const seat = seatOf(s, a.seat);
+      const text = optStr(a.text, 2000);
+      const pts = a.pts == null ? 0 : num(a.pts, -1000, 1000, "Points");
+      if (!text && !pts) fail("Write a remark or give points.");
+      const ctxText = optStr(a.ctx, 160) || "Remark";
+      const ref = typeof a.ref === "string" && /^[\w:-]{1,80}$/.test(a.ref) ? a.ref : null;
+      s.log.push({ t: "remark", id: nid(s), seat: seat.id, text, pts, ctx: ctxText, ref, by: chairOf(actor), at: now, seg: segId(s), day: s.day });
+      if (pts) s.adj.push({ id: nid(s), seat: seat.id, pts, reason: `${ctxText}${text ? ` · ${text}` : ""}`.slice(0, 200), at: now, by: chairOf(actor) });
       return;
     }
     case "rtr.grant": {
@@ -824,7 +965,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
           if (oe) oe.outcome = "failed";
         }
         s.motions = [];
-        acceptMotion(s, m, now);
+        acceptMotion(s, m, now, a.pin);
       }
       return;
     }

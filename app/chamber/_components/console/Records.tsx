@@ -99,6 +99,22 @@ function RecordBody({ rec }: { rec: NonNullable<ReturnType<typeof delegateRecord
         )}
       </Section>
 
+      <Section title="Yields, points & EB remarks">
+        {rec.floor.length === 0 ? <Empty>None.</Empty> : (
+          <ul className="space-y-1.5" data-testid="record-floor">
+            {rec.floor.map((x, i) => (
+              <li key={i} className="rounded-lg bg-[var(--d-bg-2)] px-2.5 py-1.5 text-xs">
+                <div className="flex gap-2">
+                  <span className="flex-1">Day {x.day} · {x.what}</span>
+                  {x.pts !== 0 && <b className={x.pts > 0 ? "text-[var(--d-gold-2)]" : "text-[var(--d-maroon)]"}>{x.pts > 0 ? "+" : ""}{x.pts}</b>}
+                </div>
+                {x.remarks.filter((r) => r.text).map((r, j) => <div key={j} className="mt-0.5 border-l-2 border-[var(--d-gold)] pl-2 italic text-[var(--d-muted)]">“{r.text}” · {r.by}</div>)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
       <div className="grid gap-5 sm:grid-cols-2">
         <Section title="Motions raised">
           {rec.motionsRaised.length === 0 ? <Empty>None.</Empty> : rec.motionsRaised.map((m, i) => <Line key={i} left={`Day ${m.day} · ${m.title}${m.detail ? ` · ${m.detail}` : ""}`} right={m.outcome} />)}

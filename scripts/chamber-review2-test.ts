@@ -4,7 +4,8 @@
  */
 import { apply, EngineError, type Action } from "../lib/dais/engine";
 import { newRoomState } from "../lib/dais/defaults";
-import { remaining } from "../lib/dais/derive";
+import { pendingSources, remaining } from "../lib/dais/derive";
+import { delegateRecord } from "../lib/dais/report";
 import type { Actor, RoomState } from "../lib/dais/types";
 
 let now = 5_000_000;
@@ -139,6 +140,102 @@ act({ type: "motion.raise", motion: { id: "r4", type: "unmod", by: sid("Japan"),
 ok(s.motions.some((m) => m.id === "r4"), "different duration is a different motion");
 act({ type: "motion.reject", id: "r4" });
 expectFail({ type: "motion.raise", motion: { id: "r5", type: "unmod", by: sid("India"), total: 300, per: 60 } }, "a leftover speaking time does not make an unmod different");
+
+// ── Step 3: GSL yields, points, marks ──
+ok(s.floor.k === "gsl", "back on the GSL");
+const gslCur = () => s.gsl.cur!;
+for (const n of ["India", "Bhutan", "Japan", "Argentina"]) act({ type: "q.add", list: "gsl", seat: sid(n) });
+act({ type: "sp.start", list: "gsl" });
+tick(30);
+// yield to the next speaker: time goes to whoever is next, shown on top of their own time
+act({ type: "sp.yield", list: "gsl", to: "next" });
+const y1 = s.log.findLast((e) => e.t === "yield");
+ok(y1?.t === "yield" && y1.kind === "next" && y1.seat === sid("India") && y1.to[0] === sid("Bhutan"), "India yields to the next speaker (Bhutan)");
+ok(gslCur().seat === sid("Bhutan") && gslCur().yielded === 60_000 && gslCur().timer.dur === s.gsl.sec * 1000 + 60_000, `Bhutan's clock: own time + ${gslCur().yielded} ms yielded`);
+ok(gslCur().from === sid("India"), "Bhutan's slot shows who yielded");
+expectFail({ type: "sp.yield", list: "gsl", to: sid("Japan") }, "cannot yield to a chosen delegation");
+
+// yield to questions: speaker stays, askers recorded (no limit), editable later
+act({ type: "sp.start", list: "gsl" });
+tick(20);
+act({ type: "sp.yield", list: "gsl", to: "questions", seats: [sid("Japan"), sid("Argentina"), sid("Bhutan")] });
+const y2 = s.log.findLast((e) => e.t === "yield");
+ok(y2?.t === "yield" && y2.kind === "questions" && y2.to.length === 2 && !y2.to.includes(sid("Bhutan")), "yield to questions: askers recorded, the speaker left out");
+ok(gslCur().seat === sid("Bhutan") && gslCur().yieldTo?.kind === "questions", "speaker stays on the floor to answer");
+expectFail({ type: "sp.yield", list: "gsl", to: "comments" }, "cannot yield twice");
+act({ type: "yield.who", id: y2!.id, seats: [sid("Japan"), sid("Argentina"), sid("India")] });
+ok((s.log.find((e) => e.id === y2!.id) as { to: string[] }).to.length === 3, "askers edited (3, no limit)");
+const adj0 = s.adj.length;
+act({ type: "remark.add", seat: sid("Japan"), text: "Sharp question on funding", pts: 2, ctx: "Yield to questions (asked)", ref: y2!.id });
+act({ type: "remark.add", seat: sid("Bhutan"), text: "Answered well", pts: 0, ctx: "Yield to questions (answered)", ref: y2!.id });
+ok(s.log.filter((e) => e.t === "remark" && e.ref === y2!.id).length === 2 && s.adj.length === adj0 + 1, "remarks for both sides; points only where given");
+expectFail({ type: "remark.add", seat: sid("Japan"), text: "x" }, "a delegate cannot write remarks", { kind: "delegate", member: "d1", seat: sid("India") });
+act({ type: "sp.next", list: "gsl" });
+ok(gslCur().seat === sid("Japan"), "Next moves on after the questions");
+
+// yield to the Executive Board: speech ends, next speaker ready
+act({ type: "sp.start", list: "gsl" });
+tick(10);
+const jsp = gslCur().sp;
+act({ type: "sp.yield", list: "gsl", to: "chair" });
+ok(s.log.some((e) => e.t === "yield" && e.kind === "chair" && e.sp === jsp) && s.log.some((e) => e.t === "speech" && e.id === jsp), "yield to the EB logs the speech and the yield");
+ok(gslCur().seat === sid("Argentina"), "next speaker ready");
+
+// no yields outside the GSL
+act({ type: "motion.raise", motion: { id: "ym1", type: "mod", topic: "Yields test", by: sid("India"), total: 300, per: 60 } });
+act({ type: "motion.accept", id: "ym1", pin: "first" });
+ok(s.floor.k === "mod" && s.floor.list.cur?.seat === sid("India"), "proposer chose to speak first");
+act({ type: "sp.start" });
+tick(5);
+expectFail({ type: "sp.yield", to: "next" }, "no yield in a moderated caucus");
+act({ type: "caucus.end" });
+act({ type: "motion.raise", motion: { id: "ym2", type: "mod", topic: "Pin last", by: sid("Japan"), total: 300, per: 60 } });
+act({ type: "motion.accept", id: "ym2", pin: "last" });
+ok(s.floor.k === "mod" && s.floor.list.pin === sid("Japan") && !s.floor.list.cur, "proposer chose to speak last");
+act({ type: "caucus.end" });
+
+// points
+act({ type: "point.raise", id: "p-ppp", kind: "ppp", by: sid("India") });
+act({ type: "point.raise", id: "p-ppi", kind: "ppi", by: sid("Japan") });
+const before = s.adj.filter((a) => a.seat === sid("Japan")).reduce((n, a) => n + a.pts, 0);
+act({ type: "point.marks", id: "p-ppi", marks: s.settings.points.pointMarks });
+const after = s.adj.filter((a) => a.seat === sid("Japan")).reduce((n, a) => n + a.pts, 0);
+ok(after - before === 1, "Parliamentary Inquiry: EB gives +1 (ROP)");
+act({ type: "point.marks", id: "p-ppi", marks: 1 });
+ok(s.adj.filter((a) => a.seat === sid("Japan")).reduce((n, a) => n + a.pts, 0) === after, "giving the same marks again adds nothing");
+expectFail({ type: "point.marks", id: "p-ppp", marks: 1 }, "no marks for Personal Privilege");
+act({ type: "point.raise", id: "p-poi1", kind: "poi", by: sid("India"), on: sid("Argentina"), source: "Times of India" });
+ok(s.log.some((e) => e.t === "point" && e.id === "p-poi1" && e.status === "given"), "POI with a source: settled");
+act({ type: "point.raise", id: "p-poi2", kind: "poi", by: sid("India"), on: sid("Bhutan") });
+let pend = pendingSources(s, now);
+ok(pend.length === 1 && !pend[0].overdue && pend[0].e.due && "day" in pend[0].e.due && pend[0].e.due.day === 3, "POI without a source: pending, due by the end of Day 3");
+act({ type: "point.raise", id: "p-poi3", kind: "poi", by: sid("Japan"), on: sid("Argentina"), due: { at: now + 60_000 } });
+tick(61);
+pend = pendingSources(s, now);
+ok(pend.length === 2 && pend[0].e.id === "p-poi3" && pend[0].overdue, "timed source overdue first");
+const argBefore = s.adj.filter((a) => a.seat === sid("Argentina")).reduce((n, a) => n + a.pts, 0);
+act({ type: "point.settle", id: "p-poi3", how: "deduct", pts: 2, remark: "No source by 4 pm" });
+ok(s.adj.filter((a) => a.seat === sid("Argentina")).reduce((n, a) => n + a.pts, 0) === argBefore - 2, "deduct: −2 to the delegate who owed the source");
+act({ type: "day.set", day: 3 });
+act({ type: "att.all", v: "P" });
+act({ type: "session.begin" });
+act({ type: "day.set", day: 4 });
+ok(pendingSources(s, now).some((p) => p.e.id === "p-poi2" && p.overdue), "Day 3 passed: Bhutan's source is overdue");
+act({ type: "point.source", id: "p-poi2", source: "UN report 2025" });
+ok(pendingSources(s, now).length === 0, "source received: nothing pending");
+expectFail({ type: "point.settle", id: "p-poi2", how: "waive" }, "a settled point cannot be settled again");
+expectFail({ type: "point.raise", kind: "poi", by: sid("India") }, "POI needs the speaker it was raised on");
+
+// records
+const recJ = delegateRecord(s, sid("Japan"))!;
+ok(recJ.floor.some((f) => /Asked a question/.test(f.what) && f.remarks[0]?.text === "Sharp question on funding" && f.pts === 2), "Japan's record: asked a question, remark and +2");
+ok(recJ.floor.some((f) => /Parliamentary Inquiry/.test(f.what) && f.pts === 1), "Japan's record: Parliamentary Inquiry +1");
+const recA = delegateRecord(s, sid("Argentina"))!;
+ok(recA.floor.some((f) => /Point of Information/.test(f.what) && f.pts === -2), "Argentina's record: missing source −2");
+const recB = delegateRecord(s, sid("Bhutan"))!;
+ok(recB.floor.some((f) => /yielded to questions/i.test(f.what) && f.remarks.some((r) => r.text === "Answered well")), "Bhutan's record: own yield with the remark");
+ok(recB.floor.some((f) => /Got 60 s yielded by India/.test(f.what)), "Bhutan's record: time yielded by India");
+ok(s.settings.points.ask === true && newRoomState().settings.points.pointMarks === 1, "defaults: ask for marks, +1 per point");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

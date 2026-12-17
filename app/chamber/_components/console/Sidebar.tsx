@@ -9,6 +9,7 @@ import { useIsModerator, useR } from "../ctx";
 import { useT } from "../../_lib/i18n";
 import { AddSeat, BulkAttendance, Counters, RollCallList } from "./RollCallList";
 import { TopicEditor } from "./RollCallScreen";
+import { openRemark } from "./FloorRemarks";
 
 export function Sidebar({ width, onCollapse, rollcall }: { width: number; onCollapse: () => void; rollcall: boolean }) {
   const { state, dispatch } = useR();
@@ -30,6 +31,7 @@ export function Sidebar({ width, onCollapse, rollcall }: { width: number; onColl
   const onSeatClick = (id: string) => {
     if (!mod) return;
     if (f.k === "cotw") dispatch({ type: "cotw.speaker", seat: id });
+    else if (f.k === "unmod") openRemark({ seats: [id], ctx: `Unmoderated caucus${f.m.topic ? `: ${f.m.topic}` : ""}` });
     else if (f.k === "gsl" || f.k === "mod" || f.k === "tour") dispatch({ type: "q.add", seat: id });
     else dispatch({ type: "q.add", seat: id, list: "gsl" });
   };

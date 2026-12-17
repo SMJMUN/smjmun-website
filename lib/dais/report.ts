@@ -4,12 +4,13 @@
  * functions over RoomState so the console, the printable report and the
  * organizer overview all show the same numbers.
  */
-import { scoreboard, seatName } from "./derive";
+import { POINT_NAMES, pointText, scoreboard, seatName, yieldText, YIELD_NAMES } from "./derive";
 import type { Amendment, Ballot, Doc, LogEntry, MotionType, RoomState, Seat, Segment } from "./types";
 
 type SpeechE = Extract<LogEntry, { t: "speech" }>;
 type MotionE = Extract<LogEntry, { t: "motion" }>;
 type VoteE = Extract<LogEntry, { t: "vote" }>;
+type RemarkE = Extract<LogEntry, { t: "remark" }>;
 
 export const MODE_LABEL: Record<SpeechE["mode"], string> = {
   gsl: "GSL", mod: "Moderated caucus", tour: "Tour de table", cotw: "Consultation", rtr: "Right of reply", yield: "Yielded time", rights: "Explanation of vote",
@@ -92,6 +93,17 @@ export interface DelegateRecord {
   votes: { title: string; ballot: Ballot | null; outcome: VoteE["outcome"]; day: number }[];
   byDay: { day: number; speeches: number; ms: number }[];
   marks: number | null;
+  /** yields, points and EB remarks outside speeches, oldest first */
+  floor: FloorRow[];
+}
+
+export interface FloorRow {
+  day: number;
+  at: number;
+  what: string;
+  /** EB remarks tied to this (yield remarks, source remark…) */
+  remarks: { text: string; pts: number; by: string }[];
+  pts: number;
 }
 
 export function delegateRecord(s: RoomState, seatId: string, rows = scoreboard(s)): DelegateRecord | null {
@@ -134,6 +146,7 @@ export function delegateRecord(s: RoomState, seatId: string, rows = scoreboard(s
   }
   const i = rows.findIndex((r) => r.seat.id === seatId);
   const aw = awardsTable(s, rows).find((r) => r.seat.id === seatId);
+  const floor = floorRows(s, seatId);
   return {
     seat,
     rank: i + 1,
@@ -152,7 +165,42 @@ export function delegateRecord(s: RoomState, seatId: string, rows = scoreboard(s
     votes,
     byDay: [...days.values()].sort((a, b) => a.day - b.day),
     marks: aw?.marks ?? null,
+    floor,
   };
+}
+
+const chairName = (s: RoomState, id: string) => s.chairs.find((c) => c.id === id)?.name ?? (id === "org" ? "Secretariat General" : "Executive Board");
+
+/** A delegate's yields, points and EB remarks (founder review: both sides of a yield are recorded). */
+export function floorRows(s: RoomState, seatId: string): FloorRow[] {
+  const out: FloorRow[] = [];
+  const used = new Set<string>();
+  const remarksOn = (ref: string) =>
+    s.log
+      .filter((e): e is RemarkE => e.t === "remark" && e.seat === seatId && e.ref === ref)
+      .map((e) => (used.add(e.id), { text: e.text, pts: e.pts, by: chairName(s, e.by) }));
+  for (const e of s.log) {
+    if (e.t === "yield" && (e.seat === seatId || e.to.includes(seatId))) {
+      const mine = e.seat === seatId;
+      const what = mine
+        ? yieldText(s, e)
+        : e.kind === "next"
+          ? `Got ${Math.round(e.ms / 1000)} s yielded by ${seatName(s, e.seat)}`
+          : `${e.kind === "questions" ? "Asked a question in" : e.kind === "comments" ? "Commented in" : "In"} ${seatName(s, e.seat)}’s ${YIELD_NAMES[e.kind].toLowerCase()}`;
+      const remarks = remarksOn(e.id);
+      out.push({ day: e.day ?? 1, at: e.at, what, remarks, pts: remarks.reduce((a, r) => a + r.pts, 0) });
+    } else if (e.t === "point" && (e.by === seatId || e.on === seatId)) {
+      const what = e.by === seatId ? `Raised a ${pointText(s, { ...e, by: null })}` : `${POINT_NAMES[e.kind]} raised on them by ${e.by ? seatName(s, e.by) : "a delegate"}${e.kind === "poi" ? pointText(s, { ...e, by: null, on: null }).replace(POINT_NAMES.poi, "") : ""}`;
+      const pts = e.by === seatId && e.marks > 0 ? e.marks : e.on === seatId && e.marks < 0 ? e.marks : 0;
+      out.push({ day: e.day ?? 1, at: e.at, what, remarks: remarksOn(e.id), pts });
+    }
+  }
+  for (const e of s.log) {
+    if (e.t === "remark" && e.seat === seatId && !used.has(e.id)) {
+      out.push({ day: e.day ?? 1, at: e.at, what: e.ctx, remarks: [{ text: e.text, pts: e.pts, by: chairName(s, e.by) }], pts: e.pts });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
 }
 
 // ─── Awards ───────────────────────────────────────────────────────

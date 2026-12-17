@@ -3,8 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Clock3, CornerUpRight, MessageSquareReply, Pause, Play, RotateCcw, SkipForward, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { fmt, fmtSec, modRoom, motionLabel, presentSeats, remaining, seatName } from "@/lib/dais/derive";
-import type { SpeakerList } from "@/lib/dais/types";
+import { fmt, fmtSec, modRoom, motionLabel, presentSeats, remaining, seatName, YIELD_NAMES, type YieldLog } from "@/lib/dais/derive";
+import type { SpeakerList, YieldKind } from "@/lib/dais/types";
 import { Flag, Popover, SeatSearch } from "../ui";
 import { useIsModerator, useR } from "../ctx";
 import { useNow } from "../../_lib/store";
@@ -12,6 +12,7 @@ import { useT } from "../../_lib/i18n";
 import { TimeBar, TimeText } from "./timers";
 import { EditMotionButton, ExtendPopover } from "./ClockStages";
 import { RemarkButton } from "./RemarkButton";
+import { openRemark } from "./FloorRemarks";
 
 export function SpeakerStage() {
   const { state, dispatch } = useR();
@@ -24,6 +25,11 @@ export function SpeakerStage() {
   const curSeat = cur ? seats.get(cur.seat) : null;
   const isRunning = !!cur && cur.timer.at != null;
   const now = useNow();
+  // time yielded by the previous speaker runs after this speaker's own time
+  const yielded = cur?.yielded ?? 0;
+  const base = cur && yielded ? { ...cur.timer, dur: cur.timer.dur - yielded } : null;
+  const inYield = !!base && remaining(base, now) <= 0;
+  const shown = cur ? (base && !inYield ? base : cur.timer) : null;
 
   const title =
     f.k === "gsl" ? t("gsl") : f.k === "mod" || f.k === "tour" ? motionLabel(state, f.m) : "";
@@ -115,15 +121,17 @@ export function SpeakerStage() {
           <>
             <Flag iso={curSeat.iso} name={curSeat.name} size={168} className={cn("shadow-[0_20px_50px_-15px_rgba(22,8,9,0.45)]", isRunning && "d-live-ring")} />
             <div className="mt-4 text-center text-3xl font-extrabold tracking-tight sm:text-4xl">{curSeat.name}</div>
-            {cur.from && <div className="text-xs font-semibold text-[var(--d-gold-2)]">Yielded by {seatName(state, cur.from)}</div>}
+            {cur.from && <div className="text-xs font-semibold text-[var(--d-gold-2)]" data-testid="yielded-by">{inYield ? "Now on the time yielded" : "Yielded"} by {seatName(state, cur.from)}</div>}
+            {cur.yieldTo && <YieldChip id={cur.yieldTo.id} />}
             <div className="relative mt-1 flex items-baseline gap-2">
               <TimeText
-                t={cur.timer}
+                t={shown}
                 onClick={mod ? () => dispatch({ type: "sp.toggle" }) : undefined}
                 title={mod ? (isRunning ? "Pause the timer" : "Start the timer") : undefined}
                 className="text-7xl sm:text-8xl"
               />
-              {cur.extra > 0 && <span className="text-xs font-bold text-[var(--d-gold-2)]">+time</span>}
+              {yielded > 0 && !inYield && <span className="text-sm font-bold text-[var(--d-gold-2)]" data-testid="yield-plus">+{fmt(yielded)}</span>}
+              {cur.extra - yielded > 0 && <span className="text-xs font-bold text-[var(--d-gold-2)]">+time</span>}
               {!isRunning && mod && <Play size={18} className="absolute -right-7 top-1/2 -translate-y-1/2 text-[var(--d-muted)]" />}
             </div>
           </>
@@ -150,7 +158,7 @@ export function SpeakerStage() {
               </button>
               <div className="d-tray" role="group" aria-label="Floor tools">
                 <AddTimeButton disabled={!cur} />
-                <YieldButton disabled={!cur} />
+                {f.k === "gsl" && <YieldButton disabled={!cur || !!cur.yieldTo} />}
                 <RtrButton />
                 <RemarkButton current={cur ? { seat: cur.seat, sp: cur.sp } : null} />
               </div>
@@ -326,22 +334,31 @@ function RtrButton() {
   );
 }
 
+const YIELD_OPTIONS: { k: YieldKind; label: string }[] = [
+  { k: "next", label: "Next speaker" },
+  { k: "chair", label: "Executive Board" },
+  { k: "questions", label: "Questions" },
+  { k: "comments", label: "Comments" },
+];
+
+/** GSL yields (SMJMUN): next speaker, Executive Board, questions, comments. */
 function YieldButton({ disabled }: { disabled: boolean }) {
   const { state, dispatch } = useR();
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [other, setOther] = useState<string | null>(null);
+  const [kind, setKind] = useState<"questions" | "comments" | null>(null);
+  const [who, setWho] = useState<string[]>([]);
   const now = useNow();
-  const f = state.floor;
-  const list = f.k === "mod" || f.k === "tour" ? f.list : state.gsl;
-  const cur = list.cur;
+  const cur = state.gsl.cur;
   const left = cur ? Math.max(0, remaining(cur.timer, now)) : 0;
-  const next = list.queue[0];
-  const go = (to: string) => {
-    if (dispatch({ type: "sp.yield", to })) {
-      setOpen(false);
-      setOther(null);
-    }
+  const next = state.gsl.queue[0];
+  const close = () => {
+    setOpen(false);
+    setKind(null);
+    setWho([]);
+  };
+  const go = (to: YieldKind) => {
+    if (dispatch({ type: "sp.yield", list: "gsl", to, ...(to === "questions" || to === "comments" ? { seats: who } : {}) })) close();
   };
   return (
     <>
@@ -349,33 +366,104 @@ function YieldButton({ disabled }: { disabled: boolean }) {
         <CornerUpRight size={15} />
         <span>Yield</span>
       </button>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={ref} className="w-[270px]">
+      <Popover open={open} onClose={close} anchor={ref} className="w-[290px]">
         <div className="mb-2 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider"><CornerUpRight size={12} /> Yield</div>
         {cur && (
           <div className="mb-2 flex items-center gap-2 rounded-xl bg-[var(--d-bg-2)] p-2">
             <Flag iso={state.seats.find((x) => x.id === cur.seat)?.iso} name={seatName(state, cur.seat)} size={24} />
-            <div className="text-xs"><b>{seatName(state, cur.seat)} yields</b><div className="text-[var(--d-muted)]">{fmt(left)} left to yield</div></div>
+            <div className="text-xs"><b>{seatName(state, cur.seat)} yields</b><div className="text-[var(--d-muted)]">{fmt(left)} left</div></div>
           </div>
         )}
-        <button disabled={!next} onClick={() => go("next")} className="mb-2 flex w-full items-center gap-2 rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] p-2 text-left hover:border-[var(--d-gold)] disabled:opacity-40">
-          {next && <Flag iso={state.seats.find((x) => x.id === next)?.iso} name={seatName(state, next)} size={22} />}
-          <div className="text-xs"><b>Next speaker</b><div className="text-[var(--d-muted)]">{next ? `${seatName(state, next)} gets their time plus ${fmt(left)}` : "Nobody is next"}</div></div>
-        </button>
-        <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--d-muted)]">Another delegation</div>
-        {other ? (
-          <div className="mt-1 flex items-center gap-2 rounded-lg bg-[var(--d-bg-2)] px-2 py-1.5 text-sm font-semibold">
-            <Flag iso={state.seats.find((x) => x.id === other)?.iso} name={seatName(state, other)} size={20} /> {seatName(state, other)}
-            <button onClick={() => setOther(null)} className="ml-auto text-[10px] font-bold text-[var(--d-muted)]">CHANGE</button>
+        {kind ? (
+          <div data-testid="yield-who">
+            <div className="text-[11px] font-semibold">Who {kind === "questions" ? "asks a question" : "comments"}? <span className="text-[var(--d-muted)]">(no limit; you can add more later)</span></div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {who.map((x) => (
+                <span key={x} className="flex items-center gap-1 rounded-full bg-[var(--d-bg-2)] py-0.5 pl-0.5 pr-1.5 text-[11px] font-semibold">
+                  <Flag iso={state.seats.find((y) => y.id === x)?.iso} name={seatName(state, x)} size={16} /> {seatName(state, x)}
+                  <button aria-label={`Remove ${seatName(state, x)}`} onClick={() => setWho(who.filter((y) => y !== x))}><X size={11} /></button>
+                </span>
+              ))}
+            </div>
+            <SeatSearch
+              className="mt-1.5"
+              placeholder="Type country…"
+              options={presentSeats(state).filter((x) => x.id !== cur?.seat && !who.includes(x.id)).map((x) => ({ id: x.id, name: x.name, iso: x.iso }))}
+              onPick={(x) => setWho([...who, x])}
+              inputClassName="!py-1.5 text-sm"
+            />
+            <button onClick={() => go(kind)} className="d-btn d-btn-maroon d-btn-sm mt-2 w-full" data-testid="yield-confirm">
+              Yield to {kind}{who.length ? ` (${who.length})` : ""}
+            </button>
+            <button onClick={() => { setKind(null); setWho([]); }} className="mt-1.5 w-full text-center text-[11px] font-semibold text-[var(--d-muted)] hover:text-[var(--d-ink)]">Back</button>
           </div>
         ) : (
-          <SeatSearch className="mt-1" placeholder="Type country…" options={presentSeats(state).filter((x) => x.id !== cur?.seat).map((x) => ({ id: x.id, name: x.name, iso: x.iso }))} onPick={setOther} inputClassName="!py-1.5 text-sm" />
+          <div className="grid gap-1.5">
+            {YIELD_OPTIONS.map(({ k, label }) => (
+              <button
+                key={k}
+                disabled={k === "next" && !next}
+                onClick={() => (k === "questions" || k === "comments" ? setKind(k) : go(k))}
+                className="flex w-full items-center gap-2 rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] p-2 text-left hover:border-[var(--d-gold)] disabled:opacity-40"
+                data-testid={`yield-${k}`}
+              >
+                {k === "next" && next && <Flag iso={state.seats.find((x) => x.id === next)?.iso} name={seatName(state, next)} size={22} />}
+                <div className="text-xs">
+                  <b>Yield to {k === "next" ? "the next speaker" : k === "chair" ? "the Executive Board" : label.toLowerCase()}</b>
+                  <div className="text-[var(--d-muted)]">
+                    {k === "next" ? (next ? `${seatName(state, next)} gets their time plus ${fmt(left)}` : "Nobody is next") :
+                     k === "chair" ? "Speech ends; write a remark for it" :
+                     k === "questions" ? "Delegates ask; the speaker answers in the time left" : "Delegates comment on the speech"}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
         )}
-        <button disabled={!other} onClick={() => other && go(other)} className="d-btn d-btn-maroon d-btn-sm mt-2 w-full">
-          <CornerUpRight size={12} /> Yield {fmt(left)}
-        </button>
-        <button onClick={() => go("chair")} className="mt-1.5 w-full text-center text-[11px] font-semibold text-[var(--d-muted)] hover:text-[var(--d-ink)]">Yield to the chair</button>
       </Popover>
     </>
+  );
+}
+
+/** On the stage while a speaker takes questions / comments after yielding. */
+function YieldChip({ id }: { id: string }) {
+  const { state, dispatch } = useR();
+  const mod = useIsModerator();
+  const ref = useRef<HTMLButtonElement>(null);
+  const [edit, setEdit] = useState(false);
+  const e = state.log.find((x): x is YieldLog => x.t === "yield" && x.id === id);
+  if (!e) return null;
+  const kind = e.kind === "questions" ? "questions" : "comments";
+  const roles = Object.fromEntries([[e.seat, e.kind === "questions" ? "answered" : "spoke"], ...e.to.map((x) => [x, e.kind === "questions" ? "asked" : "commented"])]);
+  return (
+    <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-xs" data-testid="yield-chip">
+      <span className="rounded-full bg-[var(--d-gold-soft)] px-2 py-0.5 font-bold text-[var(--d-gold-2)]">Yielded to {kind}</span>
+      {e.to.length > 0 && <span className="font-semibold">{e.to.map((x) => seatName(state, x)).join(", ")}</span>}
+      {mod && (
+        <>
+          <button ref={ref} onClick={() => setEdit(true)} className="font-bold text-[var(--d-muted)] underline hover:text-[var(--d-ink)]" data-testid="yield-edit">{e.to.length ? "Edit" : `Add who ${e.kind === "questions" ? "asked" : "commented"}`}</button>
+          <button onClick={() => openRemark({ seats: [e.seat, ...e.to], roles, ctx: `${YIELD_NAMES[e.kind]} (${seatName(state, e.seat)})`, ref: e.id })} className="font-bold text-[var(--d-maroon)] underline" data-testid="yield-remarks">Remarks</button>
+          <Popover open={edit} onClose={() => setEdit(false)} anchor={ref} side="bottom" align="center" className="w-[270px]">
+            <div className="mb-1 text-[11px] font-semibold">Who {e.kind === "questions" ? "asked" : "commented"}?</div>
+            <div className="flex flex-wrap gap-1">
+              {e.to.map((x) => (
+                <span key={x} className="flex items-center gap-1 rounded-full bg-[var(--d-bg-2)] py-0.5 pl-0.5 pr-1.5 text-[11px] font-semibold">
+                  <Flag iso={state.seats.find((y) => y.id === x)?.iso} name={seatName(state, x)} size={16} /> {seatName(state, x)}
+                  <button aria-label={`Remove ${seatName(state, x)}`} onClick={() => dispatch({ type: "yield.who", id: e.id, seats: e.to.filter((y) => y !== x) })}><X size={11} /></button>
+                </span>
+              ))}
+            </div>
+            <SeatSearch
+              className="mt-1.5"
+              placeholder="Add a delegation…"
+              options={presentSeats(state).filter((x) => x.id !== e.seat && !e.to.includes(x.id)).map((x) => ({ id: x.id, name: x.name, iso: x.iso }))}
+              onPick={(x) => dispatch({ type: "yield.who", id: e.id, seats: [...e.to, x] })}
+              inputClassName="!py-1.5 text-sm"
+            />
+          </Popover>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -216,6 +216,8 @@ try {
   await chair.getByRole("button", { name: /Raise motion/ }).click();
   await until(async () => (await org.getByTestId("mon-motions").textContent()).includes("Policing in Haiti"), "monitor: pending motion with topic");
   await chair.getByRole("button", { name: /Accept/ }).click();
+  // SMJMUN: the proposer chooses to speak first or last
+  await chair.getByTestId("proposer-pin").getByRole("button", { name: "Last" }).click();
   await until(async () => (await org.getByTestId("mon-floor-title").textContent()).includes("Moderated Caucus"), "monitor: floor switched to the moderated caucus");
   await until(async () => (await org.getByTestId("mon-floor").textContent()).includes("Kenya"), "monitor: ‘raised by Kenya’ shown");
   await shot(chair, "e2e-07-chair-mod");

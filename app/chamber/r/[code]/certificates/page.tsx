@@ -15,7 +15,7 @@ type Person = { portfolio: string; name: string; institution: string | null };
 
 /**
  * Award certificates for the winners the organizer approved — one A4
- * landscape page each. Names are prefilled from SMJ Live Command allocations
+ * landscape page each. Names are prefilled from SMJMUN Live Command allocations
  * when available and can be edited before printing.
  */
 export default function CertificatesPage() {

@@ -14,7 +14,7 @@ export async function buildOrganizationContext(): Promise<ChatContext> {
 
   const content = `
 Organization Name: ${settings.organizationName || "SMJMUN"}
-Full Name: ${settings.fullName || "SMJ Model United Nations"}
+Full Name: ${settings.fullName || "SMJMUN Model United Nations"}
 
 About:
 ${settings.aboutSMJMUN || "We are a premier Model United Nations organization."}

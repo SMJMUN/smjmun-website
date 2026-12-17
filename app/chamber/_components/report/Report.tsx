@@ -238,7 +238,7 @@ export function Report({ state, code, children }: { state: RoomState; code: stri
           {r.delegates.filter((x) => x.attended || x.speeches.length).map((x) => <DelegateBlock key={x.seat.id} x={x} />)}
         </section>
       )}
-      <footer className="muted mt-10 border-t border-[var(--d-line)] pt-2 text-center text-[10px]">SMJ Chamber · {s.committee.short} · {code}</footer>
+      <footer className="muted mt-10 border-t border-[var(--d-line)] pt-2 text-center text-[10px]">SMJMUN Chamber · {s.committee.short} · {code}</footer>
     </div>
   );
 }

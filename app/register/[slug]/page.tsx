@@ -77,10 +77,10 @@ export async function generateMetadata({
   const conference = await ConferenceService.getConferenceBySlug(slug);
 
   if (!conference) {
-    return { title: "Registration Not Found — SMJ MUN" };
+    return { title: "Registration Not Found — SMJMUN" };
   }
 
-  const title = `Register — ${conference.title} — SMJ MUN`;
+  const title = `Register — ${conference.title} — SMJMUN`;
   const description = `Register for ${conference.title}${conference.venue ? ` at ${conference.venue}` : ""}.`;
 
   return {

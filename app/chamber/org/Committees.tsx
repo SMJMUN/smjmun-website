@@ -216,7 +216,7 @@ export function Committees({ rooms, reload, onSetup }: { rooms: OrgRoom[]; reloa
         <section className="d-deck mt-8 p-5">
           <div className="mb-1 flex items-center gap-2">
             <Radio size={15} className="text-[var(--d-gold-2)]" />
-            <h2 className="text-sm font-extrabold uppercase tracking-wider">Import from SMJ Live Command</h2>
+            <h2 className="text-sm font-extrabold uppercase tracking-wider">Import from SMJMUN Live Command</h2>
           </div>
           <p className="mb-4 text-sm text-[var(--d-muted)]">Create a room from a committee’s allocations: name, agenda, delegations, chairs and veto holders.</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">

@@ -43,7 +43,7 @@ export default function RelatedGalleries({
             className="font-sans text-white/45 mt-5 max-w-[480px] mx-auto"
             style={{ fontSize: "clamp(13px, 1.2vw, 15px)", lineHeight: 1.7 }}
           >
-            Explore more conferences from the SMJ MUN archive.
+            Explore more conferences from the SMJMUN archive.
           </p>
         </div>
 
@@ -81,7 +81,7 @@ export default function RelatedGalleries({
                     />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-br from-navy to-navy/70 flex items-center justify-center">
-                      <span className="font-serif text-gold/20 text-3xl italic">SMJ</span>
+                      <span className="font-serif text-gold/20 text-3xl italic">SMJMUN</span>
                     </div>
                   )}
 

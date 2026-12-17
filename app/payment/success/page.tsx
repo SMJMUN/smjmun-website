@@ -26,7 +26,7 @@ function formatCurrency(amount: number, currency: string) {
 }
 
 export const metadata: Metadata = {
-  title: "Payment Successful — SMJ MUN",
+  title: "Payment Successful — SMJMUN",
 };
 
 export default async function PaymentSuccessPage({

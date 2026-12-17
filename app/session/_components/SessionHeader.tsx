@@ -23,7 +23,7 @@ export function SessionHeader({ email }: { email: string | null }) {
             <Image src="/images/SMJMUNLOGOFILE.png" alt="SMJMUN" fill sizes="40px" className="object-contain" />
           </span>
           <span className="min-w-0 leading-tight">
-            <span className="block font-[family-name:var(--font-playfair)] text-[17px] font-bold text-white">SMJ Live Command</span>
+            <span className="block font-[family-name:var(--font-playfair)] text-[17px] font-bold text-white">SMJMUN Live Command</span>
             <span className="block text-[10px] uppercase tracking-[0.28em] text-[#BB8B57]">Conference operations</span>
           </span>
         </Link>

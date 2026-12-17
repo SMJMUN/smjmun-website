@@ -34,13 +34,13 @@ export async function generateMetadata({
   const conference = await ConferenceService.getConferenceBySlug(slug);
 
   if (!conference) {
-    return { title: "Conference Not Found — SMJ MUN" };
+    return { title: "Conference Not Found — SMJMUN" };
   }
 
-  const title = conference.seoTitle || `${conference.title} — SMJ MUN`;
+  const title = conference.seoTitle || `${conference.title} — SMJMUN`;
   const description =
     conference.seoDescription ||
-    `${conference.title} at ${conference.venue || "SMJ MUN"}. Join India's premier Model United Nations conference.`;
+    `${conference.title} at ${conference.venue || "SMJMUN"}. Join India's premier Model United Nations conference.`;
   const imageUrl = conference.heroImage
     ? urlFor(conference.heroImage).width(1200).height(630).url()
     : undefined;

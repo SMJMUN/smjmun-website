@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — founder review round 2, step 4 in a real browser: draft
+ * SMJMUN Chamber — founder review round 2, step 4 in a real browser: draft
  * resolution authors and signatories (one DR per author), joint statements
  * (subject, 2+ authors, EB reject), friendly vs normal amendments with
  * remarks, and the Secretariat General's draft resolution pop-ups.

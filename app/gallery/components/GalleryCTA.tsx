@@ -58,7 +58,7 @@ export default function GalleryCTA() {
             style={{ fontSize: "clamp(15px, 1.4vw, 17px)" }}
           >
             Every conference creates memories that last a lifetime. Register
-            for an upcoming SMJ MUN conference and become part of our
+            for an upcoming SMJMUN conference and become part of our
             growing archive of diplomacy, leadership, and global engagement.
           </p>
 

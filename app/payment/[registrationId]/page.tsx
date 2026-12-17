@@ -32,7 +32,7 @@ export async function generateMetadata({
   params: Promise<{ registrationId: string }>;
 }): Promise<Metadata> {
   return {
-    title: "Complete Payment — SMJ MUN",
+    title: "Complete Payment — SMJMUN",
   };
 }
 

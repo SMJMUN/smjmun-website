@@ -52,7 +52,7 @@ export default function FeaturedGallery({ gallery }: FeaturedGalleryProps) {
                 />
               ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-navy to-navy/70 flex items-center justify-center">
-                  <span className="font-serif text-gold/20 text-6xl italic">SMJ</span>
+                  <span className="font-serif text-gold/20 text-6xl italic">SMJMUN</span>
                 </div>
               )}
 

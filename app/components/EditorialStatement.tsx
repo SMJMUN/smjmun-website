@@ -12,7 +12,7 @@ export default function EditorialStatement() {
           <div className="img-zoom-wrap w-full max-w-[500px]">
             <Image
               src="/images/perparestudent.jpeg"
-              alt="Students participating in SMJ MUN"
+              alt="Students participating in SMJMUN"
               className="img-zoom w-full h-auto object-cover block"
              fill sizes="(max-width: 768px) 100vw, 50vw" />
           </div>

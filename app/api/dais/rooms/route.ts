@@ -42,7 +42,7 @@ export const GET = route(async () => {
 
 const createSchema = z.object({ lcCommitteeId: z.string().max(64).optional() });
 
-/** Create a committee room (optionally pre-filled from an SMJ Live Command committee). */
+/** Create a committee room (optionally pre-filled from an SMJMUN Live Command committee). */
 export const POST = route(async (request) => {
   const a = await requireOrganizer();
   const body = await parseBody(request, createSchema);

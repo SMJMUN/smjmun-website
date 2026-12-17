@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — founder review round 2, step 6 in a real browser: the new
+ * SMJMUN Chamber — founder review round 2, step 6 in a real browser: the new
  * motions (Challenge, Q&A Session, One For One Against, Presidential
  * Statement with the delegate's typed statement, Censure, Emergency Debate).
  *

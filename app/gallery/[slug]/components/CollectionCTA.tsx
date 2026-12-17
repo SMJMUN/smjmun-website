@@ -70,7 +70,7 @@ export default function CollectionCTA({
             className="font-sans text-white/55 leading-[1.7] mb-10"
             style={{ fontSize: "clamp(15px, 1.4vw, 17px)" }}
           >
-            Every SMJ MUN conference is a chapter in our growing institutional
+            Every SMJMUN conference is a chapter in our growing institutional
             archive. Register for an upcoming event and let your experience
             be captured for generations of future delegates.
           </p>

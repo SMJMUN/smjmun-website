@@ -218,7 +218,7 @@ export async function presence(roomId: string) {
   return rows.map((r) => ({ ...r, online: r.lastSeenAt.getTime() > cutoff, lastSeenAt: r.lastSeenAt.getTime() }));
 }
 
-// ─── Organizer access (SMJ Live Command accounts) ──────────────────
+// ─── Organizer access (SMJMUN Live Command accounts) ──────────────────
 
 export async function organizerAccess() {
   const { currentAccess } = await import("@/lib/live-command/access");
@@ -242,7 +242,7 @@ export function canManageRoom(a: { isAdmin: boolean; user: { email: string } }, 
   return a.isAdmin || a.user.email.toLowerCase() === ownerEmail.toLowerCase();
 }
 
-// ─── Which rooms an SMJ Live Command account can oversee ──────────
+// ─── Which rooms an SMJMUN Live Command account can oversee ──────────
 // Admins: every room. Conference organizers: rooms of their conferences.
 // Committee heads / chairs: rooms imported from their committees. Anyone: rooms they created.
 

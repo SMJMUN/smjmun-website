@@ -7,7 +7,7 @@ const TEST_CASES = [
     expected: Intent.ORGANIZATION,
   },
   {
-    question: "When is SMJ MUN Delhi?",
+    question: "When is SMJMUN Delhi?",
     expected: Intent.CONFERENCE,
   },
   {

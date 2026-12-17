@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Payment Failed — SMJ MUN",
+  title: "Payment Failed — SMJMUN",
 };
 
 export default async function PaymentFailedPage({

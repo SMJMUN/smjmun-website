@@ -6,7 +6,7 @@
  * It no longer passes as written; scripts/chamber-review2-e2e.mjs covers the
  * current rules.
  *
- * SMJ Chamber — the chair-guide walkthrough, clicked through in a real browser.
+ * SMJMUN Chamber — the chair-guide walkthrough, clicked through in a real browser.
  * Follows the "how to chair a MUN committee" tutorial feature by feature and
  * checks the room state on the server after each step:
  *

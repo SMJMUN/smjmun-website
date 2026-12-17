@@ -21,6 +21,7 @@ import { SoundWatcher } from "./timers";
 import { ChatPanel, useUnread } from "../Chat";
 import { AnnounceBanner, DayChip } from "../Announce";
 import { MicRequestBanner, MicSync } from "./RoomMic";
+import { RecordButton, RecSync } from "./RoomRecorder";
 import { OverdueSources, PointsModal } from "./Points";
 import { RemarkModal, SpeechMarksCard } from "./FloorRemarks";
 import { pendingSources } from "@/lib/dais/derive";
@@ -125,6 +126,7 @@ export function Console() {
     <div className="flex h-[100dvh] overflow-hidden">
       <SoundWatcher state={state} />
       <MicSync />
+      <RecSync />
       {!collapsed && (
         <div className="relative hidden shrink-0 md:block" style={{ width }}>
           <Sidebar width={width} onCollapse={() => setCollapsed(1)} rollcall={rollcall} />
@@ -166,6 +168,7 @@ export function Console() {
               {actor.kind === "chair" && !mod && (
                 <IconBtn label={floorPeek ? "Back to notes" : "View the floor"} onClick={() => setFloorPeek(!floorPeek)} active={floorPeek} className="!h-8 !w-8"><Eye size={15} /></IconBtn>
               )}
+              <RecordButton />
             </div>
             <div className="d-tray" role="group" aria-label="Tools">
               <button onClick={() => setModal("code")} className="d-tool d-tool-sm !px-2 font-mono !tracking-[0.15em]" data-tour="code" title="Show the session code">

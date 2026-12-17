@@ -110,7 +110,7 @@ export default function RelatedArticles({
                     />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-br from-[#1A1A1A] to-[#1A1A1A]/70 flex items-center justify-center">
-                      <span className="font-serif text-gold/30 text-3xl italic">SMJ</span>
+                      <span className="font-serif text-gold/30 text-3xl italic">SMJMUN</span>
                     </div>
                   )}
                 </Link>

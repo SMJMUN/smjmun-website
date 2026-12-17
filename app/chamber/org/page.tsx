@@ -188,7 +188,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
   return (
     <div className="d-card mx-auto mt-8 max-w-md p-7">
       <h1 className="text-2xl font-extrabold tracking-tight">Secretariat General sign-in</h1>
-      <p className="mt-1 text-sm text-[var(--d-muted)]">Use your SMJ Live Command account (Secretariat, committee heads and chairpersons).</p>
+      <p className="mt-1 text-sm text-[var(--d-muted)]">Use your SMJMUN Live Command account (Secretariat, committee heads and chairpersons).</p>
       {step === "email" ? (
         <form onSubmit={request} className="mt-5 space-y-3">
           <label className="d-label" htmlFor="em">Email</label>

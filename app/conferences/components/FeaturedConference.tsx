@@ -76,7 +76,7 @@ export default function FeaturedConference({ conference }: { conference: Confere
                   className="absolute inset-0 flex items-center justify-center"
                   style={{ background: 'linear-gradient(135deg, var(--ds-surface), rgba(187,139,87,0.08))' }}
                 >
-                  <span className="font-serif italic" style={{ fontSize: 80, color: 'rgba(187,139,87,0.15)' }}>SMJ</span>
+                  <span className="font-serif italic" style={{ fontSize: 80, color: 'rgba(187,139,87,0.15)' }}>SMJMUN</span>
                 </div>
               )}
 

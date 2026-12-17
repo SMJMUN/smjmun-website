@@ -30,7 +30,7 @@ enum InquiryStatus {
 // ─── Registration ──────────────────────────────────────────────────
 
 model Registration {
-  id        String   @id @default(cuid())
+  id String @id @default(cuid())
 
   // Student info
   email       String
@@ -48,11 +48,11 @@ model Registration {
   currency        String    @default("INR")
 
   // Preferences
-  committeePreference  String?
-  dietaryRequirements  String?
+  committeePreference String?
+  dietaryRequirements String?
 
   // Registration lifecycle
-  status      RegistrationStatus @default(PENDING_OTP)
+  status RegistrationStatus @default(PENDING_OTP)
 
   // Payment (HDFC / Juspay)
   hdfcOrderId String?   @unique
@@ -65,7 +65,6 @@ model Registration {
 
   // One registration per email per conference
   @@unique([email, conferenceId])
-
   // Query indexes
   @@index([conferenceId])
   @@index([status])
@@ -75,18 +74,18 @@ model Registration {
 // ─── Registration Draft ──────────────────────────────────────────────
 
 model RegistrationDraft {
-  id        String   @id @default(cuid())
+  id String @id @default(cuid())
 
-  email     String
+  email String
 
   firstName   String
   lastName    String
   phone       String
   institution String
 
-  city                 String?
-  committeePreference  String?
-  dietaryRequirements  String?
+  city                String?
+  committeePreference String?
+  dietaryRequirements String?
 
   conferenceId String
 
@@ -98,7 +97,7 @@ model RegistrationDraft {
 // ─── OTP Verification ──────────────────────────────────────────────
 
 model OtpVerification {
-  id        String   @id @default(cuid())
+  id String @id @default(cuid())
 
   email     String
   otpHash   String
@@ -114,7 +113,7 @@ model OtpVerification {
 // ─── Partnership Inquiry ───────────────────────────────────────────
 
 model PartnershipInquiry {
-  id              String   @id @default(cuid())
+  id String @id @default(cuid())
 
   institutionName String
   contactPerson   String
@@ -123,7 +122,7 @@ model PartnershipInquiry {
   institutionType String?
   message         String?
 
-  status    InquiryStatus @default(NEW)
+  status InquiryStatus @default(NEW)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -135,7 +134,7 @@ model PartnershipInquiry {
 // ─── Contact Inquiry ───────────────────────────────────────────────
 
 model ContactInquiry {
-  id      String @id @default(cuid())
+  id String @id @default(cuid())
 
   name    String
   email   String
@@ -143,7 +142,7 @@ model ContactInquiry {
   subject String?
   message String
 
-  status    InquiryStatus @default(NEW)
+  status InquiryStatus @default(NEW)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -155,14 +154,14 @@ model ContactInquiry {
 // ─── Volunteer Application ─────────────────────────────────────────
 
 model VolunteerApplication {
-  id          String @id @default(cuid())
+  id String @id @default(cuid())
 
-  name        String
-  email       String
-  phone       String
-  institution String
-  experience  String?
-  motivation  String?
+  name         String
+  email        String
+  phone        String
+  institution  String
+  experience   String?
+  motivation   String?
   conferenceId String?
 
   createdAt DateTime @default(now())
@@ -173,16 +172,16 @@ model VolunteerApplication {
 // ─── Executive Board Application ───────────────────────────────────
 
 model ExecutiveBoardApplication {
-  id                String @id @default(cuid())
+  id String @id @default(cuid())
 
-  name              String
-  email             String
-  phone             String
-  institution       String
-  experience        String
+  name               String
+  email              String
+  phone              String
+  institution        String
+  experience         String
   preferredCommittee String?
-  portfolio         String?
-  conferenceId      String?
+  portfolio          String?
+  conferenceId       String?
 
   createdAt DateTime @default(now())
 
@@ -208,12 +207,12 @@ enum SubscriptionStatus {
 }
 
 model NewsletterSubscriber {
-  id        String   @id @default(cuid())
+  id String @id @default(cuid())
 
-  email     String   @unique
+  email String @unique
 
-  source    SubscriptionSource
-  status    SubscriptionStatus @default(ACTIVE)
+  source SubscriptionSource
+  status SubscriptionStatus @default(ACTIVE)
 
   ipAddress String?
   userAgent String?
@@ -240,15 +239,15 @@ enum LcStaffRole {
 }
 
 enum LcParticipantCategory {
-  DELEGATE      // imported from a verified PAID registration
-  VIP           // manually approved, no payment record
+  DELEGATE // imported from a verified PAID registration
+  VIP // manually approved, no payment record
   COMPLIMENTARY // manually approved, no payment record
-  PRESS         // manually approved press / media
+  PRESS // manually approved press / media
 }
 
 enum LcEligibility {
   ELIGIBLE
-  REVIEW   // source registration changed (refund / cancel / missing): organizer must decide
+  REVIEW // source registration changed (refund / cancel / missing): organizer must decide
   EXCLUDED // organizer removed from the active pool
 }
 
@@ -300,11 +299,11 @@ enum LcMotionType {
 
 enum LcMotionStatus {
   SUBMITTED // delegate submitted, awaiting chair
-  PENDING   // entertained by chair, on the floor
+  PENDING // entertained by chair, on the floor
   VOTING
   PASSED
   FAILED
-  REJECTED  // ruled out of order / dilatory
+  REJECTED // ruled out of order / dilatory
   WITHDRAWN
 }
 
@@ -359,7 +358,7 @@ enum LcDocumentStatus {
 
 enum LcDocumentVisibility {
   COMMITTEE // all committee delegates
-  STAFF     // staff + submitting delegate only
+  STAFF // staff + submitting delegate only
 }
 
 enum LcTimerKind {
@@ -1004,17 +1003,17 @@ model LearnerLoginCode {
 }
 
 model LessonProgress {
-  learnerId   String
-  learner     Learner  @relation(fields: [learnerId], references: [id], onDelete: Cascade)
-  lessonId    String
-  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  positionSec Int      @default(0)
+  learnerId      String
+  learner        Learner  @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  lessonId       String
+  lesson         Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  positionSec    Int      @default(0)
   /// Furthest point reached by normal playback. Learners may seek back,
   /// never past this (no skipping ahead). Server-enforced in progress.ts.
-  maxPositionSec Int   @default(0)
-  watchedSec  Int      @default(0)
-  completed   Boolean  @default(false)
-  updatedAt   DateTime @updatedAt
+  maxPositionSec Int      @default(0)
+  watchedSec     Int      @default(0)
+  completed      Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
 
   @@id([learnerId, lessonId])
   @@index([lessonId])
@@ -1036,22 +1035,22 @@ model CourseAuditLog {
 // ─── Lesson discussion + course feedback ─────────────────────────────
 
 model LessonComment {
-  id        String    @id @default(cuid())
+  id        String          @id @default(cuid())
   lessonId  String
-  lesson    Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  lesson    Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   learnerId String
-  learner   Learner   @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  learner   Learner         @relation(fields: [learnerId], references: [id], onDelete: Cascade)
   /// One level of replies: a reply's parent is always a top-level comment.
   parentId  String?
   parent    LessonComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies   LessonComment[] @relation("CommentReplies")
-  body      String    @db.Text
-  likeCount Int       @default(0)
+  body      String          @db.Text
+  likeCount Int             @default(0)
   editedAt  DateTime?
   /// Soft delete (by the author or an admin); the text is wiped.
   deletedAt DateTime?
   deletedBy String?
-  createdAt DateTime  @default(now())
+  createdAt DateTime        @default(now())
 
   likes LessonCommentLike[]
 
@@ -1070,20 +1069,20 @@ model LessonCommentLike {
 }
 
 model CourseFeedback {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   courseId  String
-  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course    Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
   /// The lesson the learner was watching when they gave feedback (optional).
   lessonId  String?
-  lesson    Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  lesson    Lesson?   @relation(fields: [lessonId], references: [id], onDelete: SetNull)
   learnerId String
-  learner   Learner  @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  learner   Learner   @relation(fields: [learnerId], references: [id], onDelete: Cascade)
   /// 1–5 stars.
   rating    Int
-  message   String   @db.Text
+  message   String    @db.Text
   /// When the founder/owner notification email was sent.
   emailedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([courseId, createdAt])
   @@index([learnerId, createdAt])
@@ -1108,10 +1107,11 @@ model DaisRoom {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  members  DaisMember[]
-  messages DaisMessage[]
-  files    DaisFile[]
-  audio    DaisAudio[]
+  members    DaisMember[]
+  messages   DaisMessage[]
+  files      DaisFile[]
+  audio      DaisAudio[]
+  recordings DaisRecording[]
 
   @@index([ownerEmail])
 }
@@ -1157,6 +1157,45 @@ model DaisAudio {
   createdAt DateTime @default(now())
 
   @@index([roomId, id])
+}
+
+// Full-length committee recording, saved to Google Drive when it ends.
+// Chunks (one MediaRecorder stream, cut every ~10 s) wait here until then.
+model DaisRecording {
+  id          String   @id @default(cuid())
+  roomId      String
+  room        DaisRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  day         Int
+  mime        String
+  startedAt   DateTime @default(now())
+  lastChunkAt DateTime @default(now())
+  status      String   @default("recording") // recording | saving | saved | failed
+  driveFileId String?
+  driveUrl    String?
+  error       String?
+
+  chunks DaisRecChunk[]
+
+  @@index([roomId])
+  @@index([status, lastChunkAt])
+}
+
+model DaisRecChunk {
+  id          Int           @id @default(autoincrement())
+  recordingId String
+  recording   DaisRecording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  seq         Int
+  bytes       Bytes
+
+  @@unique([recordingId, seq])
+}
+
+// Drive bookkeeping: folder path -> folder id, and papers already uploaded.
+model DaisDriveItem {
+  key       String   @id // "folder:<path>" | "paper:<roomId>:<docId>:<variant>"
+  driveId   String
+  url       String?
+  createdAt DateTime @default(now())
 }
 
 model DaisFile {

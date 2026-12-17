@@ -131,7 +131,7 @@ export async function verifyPayment(
       await sendRegistrationEmail({
         to: updated.email,
         studentName: updated.firstName,
-        conferenceTitle: updated.conferenceTitle || conference?.title || "SMJ MUN Conference",
+        conferenceTitle: updated.conferenceTitle || conference?.title || "SMJMUN Conference",
         venue: conference?.venue || "TBA",
         date: updated.conferenceDate ? new Date(updated.conferenceDate).toLocaleDateString() : (conference?.date || "TBA"),
         registrationId: updated.id,

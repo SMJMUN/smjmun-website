@@ -3,7 +3,7 @@ import "./dais.css";
 import { Toaster } from "./_components/ui";
 
 export const metadata: Metadata = {
-  title: { default: "SMJ Chamber — run your committee", template: "%s · SMJ Chamber" },
+  title: { default: "SMJMUN Chamber — run your committee", template: "%s · SMJMUN Chamber" },
   description: "SMJMUN's live committee console: roll call, speakers' lists, motions, documents, voting and scoring in one session.",
   robots: { index: false, follow: false },
 };

@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — organizer "Conference" tab end-to-end test (real browser).
+ * SMJMUN Chamber — organizer "Conference" tab end-to-end test (real browser).
  *
  *   1. Organizer signs in; with no conference chosen, the desk opens on the
  *      Conference tab and lists the website's conferences.

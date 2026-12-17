@@ -1,0 +1,56 @@
+import { db } from "@/lib/db";
+import { badRequest, route } from "@/lib/live-command/http";
+import { chairRoom } from "@/lib/dais/chair-auth";
+import { driveEnabled } from "@/lib/dais/drive";
+import { finalizeRecording, sweepStale } from "@/lib/dais/drive-save";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+type Ctx = { params: Promise<{ code: string }> };
+
+const MAX_CHUNK = 2 * 1024 * 1024; // ~10 s of 32 kbps Opus is ~40 KB
+const MAX_CHUNKS = 6 * 3600 / 8; // keep a single recording under ~6 hours
+
+/** The room's recordings (newest first), for the console's status chip. */
+export const GET = route<Ctx>(async (request, ctx) => {
+  const room = await chairRoom(request, (await ctx.params).code);
+  const rows = await db.daisRecording.findMany({ where: { roomId: room.id }, orderBy: { startedAt: "desc" }, take: 20, select: { id: true, day: true, status: true, startedAt: true, driveUrl: true, error: true } });
+  return { enabled: driveEnabled(), recordings: rows };
+});
+
+/** { action: "start", mime } → { id }   |   { action: "stop", id } → saves to Drive. */
+export const POST = route<Ctx>(async (request, ctx) => {
+  const room = await chairRoom(request, (await ctx.params).code);
+  if (!driveEnabled()) throw badRequest("Google Drive is not connected yet, so recordings cannot be saved. Ask the site admin to set it up.");
+  const body = (await request.json().catch(() => ({}))) as { action?: string; mime?: string; id?: string };
+  if (body.action === "start") {
+    const mime = String(body.mime ?? "").split(";")[0].trim().toLowerCase();
+    if (!/^audio\/(webm|ogg|mp4|aac)$/.test(mime)) throw badRequest("Send audio (WebM, Ogg or MP4).");
+    const rec = await db.daisRecording.create({ data: { roomId: room.id, day: room.state.day, mime } });
+    await sweepStale(1);
+    return { id: rec.id };
+  }
+  if (body.action === "stop") {
+    const rec = await db.daisRecording.findFirst({ where: { id: String(body.id ?? ""), roomId: room.id }, select: { id: true } });
+    if (!rec) throw badRequest("Unknown recording.");
+    const r = await finalizeRecording(rec.id);
+    return r;
+  }
+  throw badRequest("Unknown action.");
+});
+
+/** One chunk of the continuous recording. ?id=<recording>&seq=<n> */
+export const PUT = route<Ctx>(async (request, ctx) => {
+  const room = await chairRoom(request, (await ctx.params).code);
+  const url = new URL(request.url);
+  const seq = Number(url.searchParams.get("seq"));
+  if (!Number.isInteger(seq) || seq < 0 || seq > MAX_CHUNKS) throw badRequest("Bad chunk number.");
+  const rec = await db.daisRecording.findFirst({ where: { id: url.searchParams.get("id") ?? "", roomId: room.id, status: "recording" }, select: { id: true } });
+  if (!rec) throw badRequest("This recording has already ended.");
+  const bytes = Buffer.from(await request.arrayBuffer());
+  if (!bytes.length) throw badRequest("Empty chunk.");
+  if (bytes.length > MAX_CHUNK) throw badRequest("Chunk too large.");
+  await db.daisRecChunk.upsert({ where: { recordingId_seq: { recordingId: rec.id, seq } }, create: { recordingId: rec.id, seq, bytes }, update: { bytes } });
+  await db.daisRecording.update({ where: { id: rec.id }, data: { lastChunkAt: new Date() } });
+  return { ok: true };
+});

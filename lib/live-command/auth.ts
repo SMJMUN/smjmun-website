@@ -102,15 +102,15 @@ export async function requestLoginCode(rawEmail: string): Promise<RequestCodeRes
   ]);
 
   const html = getBaseEmailWrapper(
-    `<h2 style="margin-bottom:16px;color:#18171C;">Your SMJ Live Command sign-in code</h2>
+    `<h2 style="margin-bottom:16px;color:#18171C;">Your SMJMUN Live Command sign-in code</h2>
      <p style="color:#333;margin-bottom:24px;">Use this code to sign in. It expires in 10 minutes.</p>
      <div style="font-size:32px;font-weight:700;letter-spacing:8px;color:#83090E;margin-bottom:24px;">${code}</div>
      <p style="color:#64748b;font-size:13px;">If you did not request this, you can ignore this email.</p>`,
-    "Your SMJ Live Command sign-in code"
+    "Your SMJMUN Live Command sign-in code"
   );
   const result = await sendEmail({
     to: email,
-    subject: "SMJ Live Command — sign-in code",
+    subject: "SMJMUN Live Command — sign-in code",
     html,
     type: "LIVE_COMMAND_LOGIN",
   });

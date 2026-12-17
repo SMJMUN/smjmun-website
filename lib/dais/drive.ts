@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "fs/promises";
+import { appendFile, mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { db } from "@/lib/db";
 
@@ -118,5 +118,45 @@ export async function uploadFile(folder: string, name: string, mime: string, byt
   if (!loc) throw new Error("Drive did not give an upload address.");
   const done = await gfetch(loc, { method: "PUT", headers: { "content-type": mime, "content-length": String(bytes.length) }, body: new Uint8Array(bytes) });
   const j = (await done.json()) as { id: string; webViewLink?: string };
+  return { id: j.id, url: j.webViewLink ?? null };
+}
+
+// ─── Growing upload (a recording is sent to Drive piece by piece) ─────
+
+/** Drive wants every piece except the last to be a multiple of this many bytes. */
+export const DRIVE_BLOCK = 256 * 1024;
+
+/** Open a resumable upload and return its session address. */
+export async function startResumable(folder: string, name: string, mime: string): Promise<string> {
+  const fname = cleanName(name, "file");
+  if (driveMockDir()) {
+    const file = path.join(folder, fname);
+    await writeFile(file, Buffer.alloc(0));
+    return file;
+  }
+  const init = await gfetch(`${UPLOAD}?uploadType=resumable&fields=id,webViewLink`, {
+    method: "POST",
+    headers: { "content-type": "application/json; charset=UTF-8", "x-upload-content-type": mime },
+    body: JSON.stringify({ name: fname, parents: [folder] }),
+  });
+  const loc = init.headers.get("location");
+  if (!loc) throw new Error("Drive did not give an upload address.");
+  return loc;
+}
+
+/**
+ * Send the next piece. `bytes` starts at byte `start` of the file. Pass the
+ * file's final size as `finalTotal` with the last piece; that returns the file.
+ */
+export async function sendRange(session: string, bytes: Buffer, start: number, finalTotal: number | null): Promise<Uploaded | null> {
+  if (driveMockDir()) {
+    if (bytes.length) await appendFile(session, bytes);
+    return finalTotal != null ? { id: session, url: null } : null;
+  }
+  const range = bytes.length ? `bytes ${start}-${start + bytes.length - 1}/${finalTotal ?? "*"}` : `bytes */${finalTotal}`;
+  const r = await fetch(session, { method: "PUT", headers: { "content-length": String(bytes.length), "content-range": range }, body: bytes.length ? new Uint8Array(bytes) : undefined });
+  if (r.status === 308) return null;
+  if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
+  const j = (await r.json()) as { id: string; webViewLink?: string };
   return { id: j.id, url: j.webViewLink ?? null };
 }

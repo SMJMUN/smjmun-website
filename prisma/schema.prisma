@@ -1162,17 +1162,22 @@ model DaisAudio {
 // Full-length committee recording, saved to Google Drive when it ends.
 // Chunks (one MediaRecorder stream, cut every ~10 s) wait here until then.
 model DaisRecording {
-  id          String   @id @default(cuid())
-  roomId      String
-  room        DaisRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  day         Int
-  mime        String
-  startedAt   DateTime @default(now())
-  lastChunkAt DateTime @default(now())
-  status      String   @default("recording") // recording | saving | saved | failed
-  driveFileId String?
-  driveUrl    String?
-  error       String?
+  id           String    @id @default(cuid())
+  roomId       String
+  room         DaisRoom  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  day          Int
+  mime         String
+  startedAt    DateTime  @default(now())
+  lastChunkAt  DateTime  @default(now())
+  status       String    @default("recording") // recording | saving | saved | failed
+  driveFileId  String?
+  driveUrl     String?
+  error        String?
+  // progressive upload: a resumable Drive session that grows while recording
+  driveSession String?
+  driveSent    Int       @default(0)
+  flushedSeq   Int       @default(-1)
+  busyAt       DateTime?
 
   chunks DaisRecChunk[]
 

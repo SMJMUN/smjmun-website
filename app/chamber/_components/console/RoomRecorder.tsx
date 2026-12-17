@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Circle, CloudUpload, Square, FileText } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Modal } from "../ui";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { MicOff } from "lucide-react";
 import { useR } from "../ctx";
 import { toast } from "../../_lib/store";
 
@@ -164,83 +162,73 @@ export function RecSync() {
   return null;
 }
 
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-
-export function RecordButton() {
+/**
+ * Starts the recording by itself when the session begins (the browser asks for
+ * the microphone), restarts it into the new folder when the day changes, and
+ * saves it when the session ends. It runs in the background; only when the
+ * mic is not on does a small "Mic off" chip appear in the header.
+ */
+export function AutoRecord() {
   const { code, seat, state, actor } = useR();
   const st = useRecStatus();
-  const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (actor.kind !== "chair") return null;
-  const here = st.live && st.code === code;
+  const tried = useRef(false);
+  const day = useRef(state.day);
+  const isChair = actor.kind === "chair";
+  const active = state.phase === "rollcall" || state.phase === "live";
+  const mine = st.live && st.code === code;
 
-  async function begin() {
+  async function begin(auto: boolean) {
     setBusy(true);
     try {
+      if (auto) {
+        const r = await fetch(`/api/dais/r/${code}/recording`, { headers: { "x-dais-token": seat.token } });
+        const j = (await r.json().catch(() => ({}))) as { enabled?: boolean; active?: boolean; error?: string };
+        if (!r.ok) throw new Error(j.error ?? "Could not check the recording.");
+        if (j.active) return; // another chair's laptop is already recording this room
+        if (!j.enabled) return; // Drive is not set up yet: nothing to record into, and nothing to nag about
+      }
       await recorder!.start(code, seat.token);
-      setOpen(false);
+      setProblem(null);
+      if (auto) toast("This session is being recorded to Google Drive.", "ok");
     } catch (e) {
-      const msg = (e as Error).name === "NotAllowedError" ? "Microphone permission was blocked. Allow it in the browser's address bar and try again." : (e as Error).message;
-      toast(msg, "error");
+      setProblem((e as Error).name === "NotAllowedError" ? "The microphone is blocked, so this session is not being recorded. Allow it in the browser’s address bar." : (e as Error).message);
     } finally { setBusy(false); }
   }
-  async function papers() {
-    setBusy(true);
-    try {
-      const r = await fetch(`/api/dais/r/${code}/drive`, { method: "POST", headers: { "x-dais-token": seat.token } });
-      const j = (await r.json()) as { error?: string; saved?: number; already?: number; failed?: string[] };
-      if (!r.ok) throw new Error(j.error ?? "Could not save papers.");
-      toast(j.failed?.length ? `Saved ${j.saved}, ${j.failed.length} failed` : j.saved ? `${j.saved} paper${j.saved === 1 ? "" : "s"} saved to Drive` : "All papers were already in Drive", j.failed?.length ? "error" : "ok");
-    } catch (e) { toast((e as Error).message, "error"); } finally { setBusy(false); }
-  }
 
+  useEffect(() => {
+    if (!isChair || !active || tried.current || st.live || st.saving) return;
+    tried.current = true;
+    void begin(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isChair, active, st.live, st.saving]);
+
+  // a new conference day gets its own file in its own Day folder
+  useEffect(() => {
+    if (day.current === state.day) return;
+    day.current = state.day;
+    if (recorder?.status.live && recorder.status.code === code) void recorder.stop().then(() => begin(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.day]);
+
+  // the session is over: finish and save
+  useEffect(() => {
+    if (state.phase === "ended" && mine) void recorder!.stop();
+  }, [state.phase, mine]);
+
+  if (!isChair || !active || mine || st.saving || !problem) return null;
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={cn("d-tool d-tool-sm", (here || st.saving) && "!bg-[var(--d-maroon)] !text-white")}
-        title={here ? "Recording this session to Google Drive" : "Record this session to Google Drive"}
-        data-testid="rec-button"
-      >
-        {here ? <Circle size={12} className="animate-pulse fill-current" /> : <CloudUpload size={14} />}
-        <span className="hidden lg:inline">{here ? `REC ${mmss(st.secs)}` : st.saving ? "Saving…" : "Record"}</span>
-      </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Record to Google Drive" className="max-w-md">
-        <div className="space-y-3 p-5 text-sm" data-testid="rec-dialog">
-          {here ? (
-            <>
-              <div className="flex items-center gap-2 rounded-xl bg-[var(--d-bg-2)] p-3 text-xs">
-                <span className="d-onair">REC</span>
-                <span>{mmss(st.secs)} · {st.sent} part{st.sent === 1 ? "" : "s"} uploaded</span>
-              </div>
-              {st.error && <p className="text-xs font-semibold text-[var(--d-maroon)]">{st.error}</p>}
-              <button className="d-btn d-btn-maroon w-full" data-testid="rec-stop" onClick={() => { setOpen(false); void recorder!.stop(); }}>
-                <Square size={14} /> Stop and save to Drive
-              </button>
-            </>
-          ) : (
-            <>
-              <p>Records this committee room’s audio for <b>Day {state.day}</b> and files it in Google Drive:</p>
-              <p className="rounded-xl bg-[var(--d-bg-2)] p-3 font-mono text-xs">smjmun / {state.event || "conference"} / {state.committee.short} / Day {state.day}</p>
-              <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--d-muted)]">
-                <li>Everyone in the room should know the session is being recorded.</li>
-                <li>The recording is saved to Drive when you stop. Keep this tab open until then.</li>
-                <li>If you forget to stop it, it closes and saves by itself after 4 hours.</li>
-                <li>Only the Secretariat General’s Drive holds the files.</li>
-              </ul>
-              {st.saved && <p className="text-xs font-semibold text-emerald-700">{st.saved}</p>}
-              {st.error && <p className="text-xs font-semibold text-[var(--d-maroon)]">{st.error}</p>}
-              <button className="d-btn d-btn-maroon w-full" data-testid="rec-start" disabled={busy || st.saving} onClick={() => void begin()}>
-                <Circle size={14} className="fill-current" /> Start recording
-              </button>
-              <button className="d-btn d-btn-ghost w-full" data-testid="rec-papers" disabled={busy} onClick={() => void papers()}>
-                <FileText size={14} /> Save papers to Drive (Day {state.day})
-              </button>
-            </>
-          )}
-        </div>
-      </Modal>
-    </>
+    <button
+      type="button"
+      className="d-tool d-tool-sm !bg-[var(--d-maroon)] !text-white"
+      disabled={busy}
+      onClick={() => void begin(false)}
+      title={`${problem} Click to start recording.`}
+      data-testid="rec-problem"
+    >
+      <MicOff size={13} />
+      <span className="hidden lg:inline">Mic off</span>
+    </button>
   );
 }

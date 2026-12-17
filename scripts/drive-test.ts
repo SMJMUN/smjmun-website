@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from "fs";
 import path from "path";
 import { db } from "../lib/db";
 import { newRoomState } from "../lib/dais/defaults";
-import { finalizeRecording, savePapers, sweepStale } from "../lib/dais/drive-save";
+import { finalizeRecording, flushRecording, savePapers, sweepStale } from "../lib/dais/drive-save";
 import type { RoomRow } from "../lib/dais/server";
 const loadRoom = async (code: string) => ({ ...(await db.daisRoom.findUniqueOrThrow({ where: { code } })) } as unknown as RoomRow);
 
@@ -50,6 +50,22 @@ const ok = (c: unknown, m: string) => { console.log(c ? "ok  " : "FAIL", m); if 
     await db.daisRecChunk.create({ data: { recordingId: old.id, seq: 0, bytes: Buffer.from("yy") } });
     await sweepStale();
     ok((await db.daisRecording.findUnique({ where: { id: old.id } }))?.status === "saved", "recording running past the time limit is closed and saved");
+    // progressive upload: the file grows in Drive while recording, and ends up byte-exact
+    const { randomBytes } = await import("crypto");
+    const live = await db.daisRecording.create({ data: { roomId: file.id, day: 2, mime: "audio/webm" } });
+    const parts: Buffer[] = [];
+    for (let i = 0; i < 13; i++) { const b = randomBytes(100_000); parts.push(b); await db.daisRecChunk.create({ data: { recordingId: live.id, seq: i, bytes: b } }); }
+    await flushRecording(live.id);
+    const mid = await db.daisRecording.findUnique({ where: { id: live.id } });
+    ok(mid?.status === "recording" && (mid.driveSent ?? 0) > 0 && mid.driveSent % (256 * 1024) === 0, "mid-recording flush sent whole 256 KB blocks: " + mid?.driveSent);
+    const dayDir = path.join(dir, "smjmun", "Delhi Test MUN 2027", "UNSC", "Day 2");
+    const partial = readdirSync(dayDir).filter((n) => n.startsWith("Recording") && n.includes("Day 2")).map((n) => ({ n, size: readFileSync(path.join(dayDir, n)).length })).find((x) => x.size === mid?.driveSent);
+    ok(!!partial, "the file already exists in Drive with the sent part, before stop");
+    for (let i = 13; i < 15; i++) { const b = randomBytes(50_000); parts.push(b); await db.daisRecChunk.create({ data: { recordingId: live.id, seq: i, bytes: b } }); }
+    const fin = await finalizeRecording(live.id);
+    ok(fin.ok, "final piece ok " + (fin.error ?? ""));
+    ok(partial && Buffer.compare(readFileSync(path.join(dayDir, partial.n)), Buffer.concat(parts)) === 0, "finished file equals everything recorded, in order");
+    ok((await db.daisRecChunk.count({ where: { recordingId: live.id } })) === 0, "nothing left waiting");
   } finally {
     await db.daisRoom.delete({ where: { id: file.id } });
     await db.lcConference.delete({ where: { id: conf.id } });

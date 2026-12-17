@@ -1,8 +1,9 @@
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { badRequest, route } from "@/lib/live-command/http";
 import { chairRoom } from "@/lib/dais/chair-auth";
 import { driveEnabled } from "@/lib/dais/drive";
-import { savePapers, finalizeRecording, maxRecordingMs, sweepStale } from "@/lib/dais/drive-save";
+import { savePapers, finalizeRecording, flushRecording, maxRecordingMs, sweepStale } from "@/lib/dais/drive-save";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -15,7 +16,8 @@ const MAX_CHUNKS = 12 * 3600 / 4; // far above any allowed recording length
 export const GET = route<Ctx>(async (request, ctx) => {
   const room = await chairRoom(request, (await ctx.params).code);
   const rows = await db.daisRecording.findMany({ where: { roomId: room.id }, orderBy: { startedAt: "desc" }, take: 20, select: { id: true, day: true, status: true, startedAt: true, driveUrl: true, error: true } });
-  return { enabled: driveEnabled(), recordings: rows };
+  const active = await db.daisRecording.count({ where: { roomId: room.id, status: "recording", lastChunkAt: { gt: new Date(Date.now() - 20_000) } } });
+  return { enabled: driveEnabled(), active: active > 0, recordings: rows };
 });
 
 /** { action: "start", mime } → { id }   |   { action: "stop", id } → saves to Drive. */
@@ -46,17 +48,19 @@ export const PUT = route<Ctx>(async (request, ctx) => {
   const url = new URL(request.url);
   const seq = Number(url.searchParams.get("seq"));
   if (!Number.isInteger(seq) || seq < 0 || seq > MAX_CHUNKS) throw badRequest("Bad chunk number.");
-  const rec = await db.daisRecording.findFirst({ where: { id: url.searchParams.get("id") ?? "", roomId: room.id, status: "recording" }, select: { id: true, startedAt: true } });
+  const rec = await db.daisRecording.findFirst({ where: { id: url.searchParams.get("id") ?? "", roomId: room.id, status: "recording" }, select: { id: true, startedAt: true, flushedSeq: true } });
   if (!rec) throw badRequest("This recording has already ended.");
   if (Date.now() - rec.startedAt.getTime() > maxRecordingMs() + 60_000) {
     await finalizeRecording(rec.id);
     throw badRequest("This recording reached its time limit and has already ended.");
   }
   await sweepStale(1);
+  if (seq <= rec.flushedSeq) return { ok: true }; // a retry of a piece already in Drive
   const bytes = Buffer.from(await request.arrayBuffer());
   if (!bytes.length) throw badRequest("Empty chunk.");
   if (bytes.length > MAX_CHUNK) throw badRequest("Chunk too large.");
   await db.daisRecChunk.upsert({ where: { recordingId_seq: { recordingId: rec.id, seq } }, create: { recordingId: rec.id, seq, bytes }, update: { bytes } });
   await db.daisRecording.update({ where: { id: rec.id }, data: { lastChunkAt: new Date() } });
+  after(() => flushRecording(rec.id));
   return { ok: true };
 });

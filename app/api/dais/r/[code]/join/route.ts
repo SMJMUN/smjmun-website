@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { badRequest, forbidden, LcError, parseBody, route } from "@/lib/live-command/http";
 import { uid } from "@/lib/dais/engine";
+import { emergencyOn } from "@/lib/dais/derive";
 import { applyActions, canBroadcast, loadRoom, organizerAccess, signToken } from "@/lib/dais/server";
 
 export const dynamic = "force-dynamic";
@@ -89,6 +90,8 @@ export const POST = route<Ctx>(async (request, ctx) => {
     return { token, kind: "delegate", name, seat: seat.id, waiting: res.state.members[m.id]?.status === "waiting" };
   }
 
+  // Emergency Debate: no outside observers (only the Secretariat General)
+  if (emergencyOn(s)) throw forbidden("An Emergency Debate is in progress. Observers cannot join until it ends.");
   const m = await db.daisMember.create({ data: { roomId: room.id, kind: "advisor", name: body.name }, select: { id: true } });
   await applyActions(room.code, null, [{ type: "member.add", id: m.id, member: { kind: "advisor", name: body.name } }], { system: true });
   const token = signToken({ r: room.id, m: m.id, k: "advisor" });

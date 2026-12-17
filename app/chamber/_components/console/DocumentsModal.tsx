@@ -38,6 +38,8 @@ export function DocumentsModal({ open, onClose, readOnly }: { open: boolean; onC
   const cfg = state.settings.docs;
   const docs = state.docs.filter((d) => d.kind === tab);
   const canVote = state.docs.some((d) => d.kind === "dr" && d.status === "introduced");
+  // declarations belong to an Emergency Debate
+  const kinds: DocKind[] = state.emergency || state.docs.some((d) => d.kind === "decl") ? ["wp", "dr", "js", "decl"] : ["wp", "dr", "js"];
 
   return (
     <Modal open={open} onClose={() => { setSubmitting(false); setAmendFor(null); onClose(); }} title={submitting ? undefined : amendFor ? "Amendments" : "Documents"} className="max-w-xl">
@@ -47,8 +49,8 @@ export function DocumentsModal({ open, onClose, readOnly }: { open: boolean; onC
         <SubmitDoc kind={tab} onBack={() => setSubmitting(false)} />
       ) : (
         <div className="p-5">
-          <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--d-bg-2)] p-1">
-            {(["wp", "dr", "js"] as const).map((k) => {
+          <div className={cn("mb-4 grid gap-1.5 rounded-xl bg-[var(--d-bg-2)] p-1", kinds.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
+            {kinds.map((k) => {
               const n = state.docs.filter((d) => d.kind === k).length;
               return (
                 <button key={k} onClick={() => setTab(k)} data-testid={`doc-tab-${k}`} className={cn("rounded-lg py-2 text-xs font-bold", tab === k ? "bg-[var(--d-ink)] text-white" : "text-[var(--d-muted)]")}>
@@ -178,8 +180,9 @@ export function SubmitDoc({ kind, onBack }: { kind: DocKind; onBack: () => void 
       .filter((x) => !skip.includes(x.id) && !(forAuthors && authorOf.has(x.id)))
       .map((x) => ({ id: x.id, name: x.name, iso: x.iso }));
   const blocked = [...authorOf.keys()];
-  const minAuthors = kind === "js" ? 2 : kind === "dr" ? 1 : 0;
-  const valid = title.trim().length >= 2 && authors.length >= minAuthors && (kind !== "js" || subject.trim());
+  const minAuthors = kind === "js" ? 2 : kind === "dr" || kind === "decl" ? 1 : 0;
+  const minSign = kind === "decl" ? 3 : 0;
+  const valid = title.trim().length >= 2 && authors.length >= minAuthors && sponsors.length >= minSign && (kind !== "js" || subject.trim());
 
   async function pick(f: File | undefined) {
     if (!f) return;
@@ -197,7 +200,7 @@ export function SubmitDoc({ kind, onBack }: { kind: DocKind; onBack: () => void 
   function submit() {
     setBusy(true);
     const ok = dispatch({ type: "doc.submit", doc: { id: uid("d"), kind, title, subject, authors, sponsors, link: link.trim(), file } });
-    if (ok && actor.kind !== "chair") toast(state.settings.docs.approve || kind === "js" ? "Submitted — waiting for the Executive Board to approve it." : "Submitted.");
+    if (ok && actor.kind !== "chair") toast(state.settings.docs.approve || kind === "js" || kind === "decl" ? "Submitted — waiting for the Executive Board to approve it." : "Submitted.");
     setBusy(false);
     if (ok) onBack();
   }
@@ -222,7 +225,8 @@ export function SubmitDoc({ kind, onBack }: { kind: DocKind; onBack: () => void 
       {kind === "dr" && blocked.length > 0 && (
         <p className="mt-1 text-[10px] text-[var(--d-muted)]">Already authors of another draft (can only sign): {blocked.map((x) => `${seatName(state, x)} (${authorOf.get(x)})`).join(", ")}</p>
       )}
-      <label className="d-label mt-3">{cfg.sponsorsLabel}</label>
+      {kind === "decl" && <p className="mt-2 rounded-lg bg-[var(--d-bg-2)] px-3 py-1.5 text-[11px] text-[var(--d-muted)]">Emergency Debate declaration: use the working papers and resolutions, no introductory clauses. At least 1 author and 3 signatories; the EB approves it.</p>}
+      <label className="d-label mt-3">{cfg.sponsorsLabel}{minSign ? ` * (at least ${minSign})` : ""}</label>
       <div data-testid="doc-signatories">
         <SeatSearch below placeholder="Type a country, Enter to add…" options={options([...authors, ...sponsors], false)} onPick={(id) => setSponsors((s) => [...s, id])} />
       </div>

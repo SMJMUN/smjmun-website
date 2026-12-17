@@ -33,6 +33,7 @@ export function Sidebar({ width, onCollapse, rollcall }: { width: number; onColl
     if (f.k === "cotw") dispatch({ type: "cotw.speaker", seat: id });
     else if (f.k === "unmod") openRemark({ seats: [id], ctx: `Unmoderated caucus${f.m.topic ? `: ${f.m.topic}` : ""}` });
     else if (f.k === "gsl" || f.k === "mod" || f.k === "tour") dispatch({ type: "q.add", seat: id });
+    else if (f.k === "qa") dispatch({ type: "qa.ask", seat: id });
     else dispatch({ type: "q.add", seat: id, list: "gsl" });
   };
 

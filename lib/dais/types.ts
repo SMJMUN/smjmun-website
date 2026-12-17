@@ -62,10 +62,14 @@ export interface SpeakerList {
   pin?: string | null;
 }
 
-export type MotionType = "mod" | "unmod" | "tour" | "cotw" | "custom" | "suspend" | "close";
+export type MotionType = "mod" | "unmod" | "tour" | "cotw" | "custom" | "suspend" | "close" | "challenge" | "qa" | "ofoa" | "pres" | "censure" | "emergency";
 export const CORE_MOTIONS = ["cotw", "tour", "unmod", "mod"] as const;
 /** Motion types SMJMUN uses (cotw and tour stay in the engine for old rooms). */
 export const SMJ_MOTIONS = ["unmod", "mod"] as const;
+/** SMJMUN motions added in founder review 2 (step 6). */
+export const SMJ_EXTRA_MOTIONS = ["challenge", "qa", "ofoa", "pres", "censure", "emergency"] as const;
+/** Form of government asked for a Presidential Statement. */
+export type Gov = "pm" | "president" | "monarch" | "other";
 export type CoreMotion = (typeof CORE_MOTIONS)[number];
 
 export interface Motion {
@@ -78,6 +82,46 @@ export interface Motion {
   per: number; // seconds per speaker
   order: "az" | "za" | "room";
   at: number;
+  /** other delegations: challenged (challenge), target (qa, censure), [for, against] (ofoa) */
+  with?: string[];
+  /** Q&A: most questions the committee can ask (1–5) */
+  n?: number;
+  /** Presidential Statement: form of government, leader, statement text */
+  gov?: Gov;
+  leader?: string;
+  text?: string;
+  /** challenge: did the challenged delegation accept? (denied: the EB pushes or cancels) */
+  answer?: "accepted" | "denied" | null;
+}
+
+/** One question in a Q&A session (each delegation asks once, plus one follow-up if the chair allows). */
+export interface QaAsk {
+  id: string;
+  seat: string;
+  follow: boolean;
+  at: number;
+}
+
+/** Emergency Debate: a special session (max 3 hours) with its own rules. */
+export interface Emergency {
+  motion: string;
+  topic: string;
+  timer: Timer;
+  at: number;
+  day: number;
+  endedAt: number | null;
+}
+
+/** A Presidential Statement typed by a delegate, read and approved by the EB. */
+export interface PresDraft {
+  id: string;
+  seat: string;
+  gov: Gov;
+  leader: string;
+  text: string;
+  status: "pending" | "approved" | "changes" | "used";
+  remark: string;
+  at: number;
 }
 
 export type Floor =
@@ -87,7 +131,8 @@ export type Floor =
   | { k: "cotw"; m: Motion; timer: Timer; cur: string | null; curAt: number | null; spoke: Record<string, number>; sp: string | null; base: number }
   | { k: "tour"; m: Motion; list: SpeakerList; done: string[] }
   | { k: "custom"; m: Motion; timer: Timer | null }
-  | { k: "suspend"; m: Motion; timer: Timer | null };
+  | { k: "suspend"; m: Motion; timer: Timer | null }
+  | { k: "qa"; m: Motion; target: string; max: number; asks: QaAsk[] };
 
 /** Side timer card: right of reply, or time yielded to another delegation. */
 export interface Aside {
@@ -98,8 +143,8 @@ export interface Aside {
   sp: string;
 }
 
-/** wp = working paper, dr = draft resolution, js = joint statement */
-export type DocKind = "wp" | "dr" | "js";
+/** wp = working paper, dr = draft resolution, js = joint statement, decl = declaration (Emergency Debate) */
+export type DocKind = "wp" | "dr" | "js" | "decl";
 export type DocStatus = "pending" | "submitted" | "introduced" | "passed" | "failed" | "vetoed" | "rejected";
 
 export interface Doc {
@@ -300,7 +345,9 @@ export interface VoteResult {
 
 export type LogEntry =
   | { t: "speech"; id: string; seat: string; mode: "gsl" | "mod" | "tour" | "cotw" | "rtr" | "yield" | "rights"; ms: number; at: number; seg: string; allot?: number; day?: number }
-  | { t: "motion"; id: string; type: MotionType; title: string; by: string | null; outcome: "pending" | "passed" | "failed" | "withdrawn"; at: number; seg: string; detail: string; total?: number; per?: number; topic?: string; day?: number }
+  | { t: "motion"; id: string; type: MotionType; title: string; by: string | null; outcome: "pending" | "passed" | "failed" | "withdrawn"; at: number; seg: string; detail: string; total?: number; per?: number; topic?: string; day?: number; with?: string[] }
+  /** a question in a Q&A session or after a Presidential Statement */
+  | { t: "ask"; id: string; seat: string; target: string; follow: boolean; motion: string; at: number; seg: string; day?: number }
   | { t: "doc"; id: string; doc: string; kind: DocKind; seats: string[]; at: number; day?: number }
   | { t: "yield"; id: string; kind: YieldKind; seat: string; to: string[]; sp: string; ms: number; at: number; seg: string; day?: number }
   /** by = seat that raised the point; on = seat it was raised on (owes the source for a POI) */
@@ -328,7 +375,7 @@ export interface QualityFactor {
 }
 
 export type ScoreKey =
-  | "attendance" | "gsl" | "caucus" | "time" | "motionRaised" | "motionPassed" | "rtr" | "wp" | "dr" | "drPassed" | "js";
+  | "attendance" | "gsl" | "caucus" | "time" | "motionRaised" | "motionPassed" | "rtr" | "wp" | "dr" | "drPassed" | "js" | "decl";
 
 export interface Settings {
   access: { chat: boolean; ownStatus: boolean; noApproval: boolean; delegateDocs: boolean };
@@ -338,7 +385,8 @@ export interface Settings {
     order: CoreMotion[];
     enabled: Record<CoreMotion, boolean>;
     names: Record<MotionType, string>;
-    thresholds: Record<MotionType, "simple" | "two3">;
+    /** chair = the EB decides, no vote */
+    thresholds: Record<MotionType, "simple" | "two3" | "chair">;
     proposer: "last" | "first" | "none";
     cotwTimer: boolean;
   };
@@ -346,6 +394,7 @@ export interface Settings {
     wp: { one: string; many: string; abbr: string; max: number };
     dr: { one: string; many: string; abbr: string; max: number };
     js: { one: string; many: string; abbr: string; max: number };
+    decl: { one: string; many: string; abbr: string; max: number };
     approve: boolean;
     sponsorsLabel: string;
   };
@@ -425,6 +474,9 @@ export interface RoomState {
   impeach: Impeachment[];
   censures: Censure[];
   ebChanges: EbChange[];
+  /** the Emergency Debate in progress (endedAt set once it is over) */
+  emergency: Emergency | null;
+  presDrafts: PresDraft[];
   awards: Awards;
   announce: Announcement | null;
   mic: RoomMic;

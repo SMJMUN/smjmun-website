@@ -198,6 +198,12 @@ export function floorRows(s: RoomState, seatId: string): FloorRow[] {
           : `${e.kind === "questions" ? "Asked a question in" : e.kind === "comments" ? "Commented in" : "In"} ${seatName(s, e.seat)}’s ${YIELD_NAMES[e.kind].toLowerCase()}`;
       const remarks = remarksOn(e.id);
       out.push({ day: e.day ?? 1, at: e.at, what, remarks, pts: remarks.reduce((a, r) => a + r.pts, 0) });
+    } else if (e.t === "ask" && (e.seat === seatId || e.target === seatId)) {
+      // Q&A session / questions to the head of state after a Presidential Statement
+      const m = s.log.find((x) => x.t === "motion" && x.id === e.motion);
+      const where = m && m.t === "motion" ? m.title : "Q&A session";
+      const what = e.seat === seatId ? `Asked ${seatName(s, e.target)} a ${e.follow ? "follow-up" : "question"} (${where})` : `Answered a ${e.follow ? "follow-up" : "question"} from ${seatName(s, e.seat)} (${where})`;
+      out.push({ day: e.day ?? 1, at: e.at, what, remarks: remarksOn(e.id), pts: 0 });
     } else if (e.t === "point" && (e.by === seatId || e.on === seatId)) {
       const what = e.by === seatId ? `Raised a ${pointText(s, { ...e, by: null })}` : `${POINT_NAMES[e.kind]} raised on them by ${e.by ? seatName(s, e.by) : "a delegate"}${e.kind === "poi" ? pointText(s, { ...e, by: null, on: null }).replace(POINT_NAMES.poi, "") : ""}`;
       const pts = e.by === seatId && e.marks > 0 ? e.marks : e.on === seatId && e.marks < 0 ? e.marks : 0;

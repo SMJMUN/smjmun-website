@@ -1,5 +1,6 @@
 "use client";
 
+import { EmergencyStage } from "./NewMotions";
 import { useMemo, useRef, useState } from "react";
 import { Clock3, Coffee, Pause, Pencil, Play, RotateCcw, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -215,6 +216,7 @@ export function NoticeStage() {
   const t = useT();
   const f = state.floor;
   if (f.k !== "custom" && f.k !== "suspend") return null;
+  if (f.m.type === "emergency") return <EmergencyStage />;
   const run = !!f.timer && f.timer.at != null;
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 text-center">

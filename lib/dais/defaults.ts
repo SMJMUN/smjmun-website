@@ -23,8 +23,18 @@ export const DEFAULT_SETTINGS: Settings = {
       custom: "Custom",
       suspend: "Suspend the Meeting",
       close: "Closure of Debate",
+      challenge: "Challenge",
+      qa: "Q&A Session",
+      ofoa: "One For, One Against",
+      pres: "Presidential Statement",
+      censure: "Censure",
+      emergency: "Emergency Debate",
     },
-    thresholds: { mod: "simple", unmod: "simple", tour: "simple", cotw: "two3", custom: "simple", suspend: "simple", close: "two3" },
+    thresholds: {
+      mod: "simple", unmod: "simple", tour: "simple", cotw: "two3", custom: "simple", suspend: "simple", close: "two3",
+      // SMJMUN rules: challenge, one for one against and presidential statements need the chair only
+      challenge: "chair", qa: "simple", ofoa: "chair", pres: "chair", censure: "two3", emergency: "simple",
+    },
     proposer: "last",
     cotwTimer: true,
   },
@@ -32,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
     wp: { one: "Working Paper", many: "Working Papers", abbr: "WP", max: 0 },
     dr: { one: "Draft Resolution", many: "Draft Resolutions", abbr: "DR", max: 0 },
     js: { one: "Joint Statement", many: "Joint Statements", abbr: "JS", max: 0 },
+    decl: { one: "Declaration", many: "Declarations", abbr: "DEC", max: 0 },
     approve: false,
     sponsorsLabel: "Signatories",
   },
@@ -59,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
       dr: { on: true, pts: 20 },
       drPassed: { on: true, pts: 10 },
       js: { on: true, pts: 10 },
+      decl: { on: true, pts: 20 },
     },
     blend: 100,
     // SMJMUN: the founder's marks matrix will replace these defaults
@@ -90,6 +102,7 @@ export const SCORE_LABELS: Record<keyof Settings["points"]["src"], string> = {
   dr: "Draft resolution",
   drPassed: "DR passed",
   js: "Joint statement",
+  decl: "Declaration",
 };
 
 export function newRoomState(): RoomState {
@@ -123,6 +136,8 @@ export function newRoomState(): RoomState {
     impeach: [],
     censures: [],
     ebChanges: [],
+    emergency: null,
+    presDrafts: [],
     awards: newAwards(),
     announce: null,
     mic: { on: false, by: "", at: 0, req: null },
@@ -149,7 +164,7 @@ export function migrate(s: RoomState): RoomState {
       names: { ...d.motions.names, ...st.motions?.names },
       thresholds: { ...d.motions.thresholds, ...st.motions?.thresholds },
     },
-    docs: { ...d.docs, ...st.docs, wp: { ...d.docs.wp, ...st.docs?.wp }, dr: { ...d.docs.dr, ...st.docs?.dr }, js: { ...d.docs.js, ...st.docs?.js } },
+    docs: { ...d.docs, ...st.docs, wp: { ...d.docs.wp, ...st.docs?.wp }, dr: { ...d.docs.dr, ...st.docs?.dr }, js: { ...d.docs.js, ...st.docs?.js }, decl: { ...d.docs.decl, ...st.docs?.decl } },
     voting: { ...d.voting, ...st.voting },
     points: {
       ...d.points,
@@ -171,6 +186,8 @@ export function migrate(s: RoomState): RoomState {
   s.impeach ??= [];
   s.censures ??= [];
   s.ebChanges ??= [];
+  s.emergency ??= null;
+  s.presDrafts ??= [];
   s.awards = { ...newAwards(), ...(s.awards ?? {}) };
   s.announce ??= null;
   return s;

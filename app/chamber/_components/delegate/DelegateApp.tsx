@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ClipboardCheck, ExternalLink, FileText, Gavel, Hourglass, LogOut, MessageCircle, Paperclip, Radio, ShieldAlert, Vote } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { censureOf, counts, currentList, motionLabel, seatName, tally } from "@/lib/dais/derive";
+import { censureOf, counts, currentList, emergencyOn, motionLabel, seatName, tally } from "@/lib/dais/derive";
 import { nextBallotIdx } from "@/lib/dais/engine";
 import type { Att, Ballot } from "@/lib/dais/types";
 import { CommitteeIcon, Flag } from "../ui";
@@ -19,6 +19,7 @@ import { AmendmentsView } from "../console/Amendments";
 import { AnnounceBanner } from "../Announce";
 import { OnAirBadge } from "../console/RoomMic";
 import { CensuredScreen, DelegateRights } from "../console/Discipline";
+import { DelegatePres } from "../console/NewMotions";
 
 type Tab = "floor" | "status" | "docs" | "chat";
 
@@ -199,6 +200,19 @@ function Floor() {
     <div className="flex flex-col items-center px-5 pb-6 pt-4 text-center">
       <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--d-gold-2)]">{title}</div>
       {f.k !== "gsl" && f.m.topic && <div className="text-xs text-[var(--d-muted)]">{f.m.topic}</div>}
+      {f.k === "qa" && (
+        <div className="mt-4 flex flex-col items-center" data-testid="d-qa">
+          <Flag iso={seats.get(f.target)?.iso} name={seatName(state, f.target)} size={90} />
+          <div className="mt-2 font-bold">{seatName(state, f.target)} answers</div>
+          <div className="mt-1 text-xs text-[var(--d-muted)]">{f.asks.filter((x) => !x.follow).length} of {f.max} questions asked · raise your placard to ask</div>
+        </div>
+      )}
+      {f.k === "custom" && f.m.type === "emergency" && state.emergency && (
+        <>
+          <TimeText t={state.emergency.timer} className="mt-4 text-6xl" />
+          <p className="mt-2 text-xs text-[var(--d-muted)]">Emergency Debate · only the Point of Personal Privilege is allowed</p>
+        </>
+      )}
       {(f.k === "unmod" || f.k === "cotw" || ((f.k === "custom" || f.k === "suspend") && f.timer)) && (
         <>
           {f.k === "cotw" && f.cur && <div className="mt-4 flex flex-col items-center"><Flag iso={seats.get(f.cur)?.iso} name={seatName(state, f.cur)} size={90} /><div className="mt-2 font-bold">{seatName(state, f.cur)}</div></div>}
@@ -335,6 +349,7 @@ function MyStatus() {
       {!can && <p className="mt-3 text-xs text-[var(--d-muted)]">The chairs record roll call from the Executive Board.</p>}
       {cur === "PV" && <p className="mt-3 text-xs text-[var(--d-muted)]">Present and voting delegations cannot abstain on substantive votes.</p>}
       <DelegateRights />
+      <DelegatePres />
     </div>
   );
 }
@@ -353,7 +368,7 @@ function DocLinks({ id }: { id?: string }) {
 
 function Docs() {
   const { state, actor } = useR();
-  const [submit, setSubmit] = useState<"wp" | "dr" | "js" | null>(null);
+  const [submit, setSubmit] = useState<"wp" | "dr" | "js" | "decl" | null>(null);
   const [amendFor, setAmendFor] = useState<string | null>(null);
   const cfg = state.settings.docs;
   if (submit) return <div className="bg-[var(--d-paper)]"><SubmitDoc kind={submit} onBack={() => setSubmit(null)} /></div>;
@@ -385,6 +400,7 @@ function Docs() {
           <button onClick={() => setSubmit("wp")} className="d-btn d-btn-ghost">+ {cfg.wp.one}</button>
           <button onClick={() => setSubmit("dr")} className="d-btn d-btn-ink">+ {cfg.dr.one}</button>
           <button onClick={() => setSubmit("js")} className="d-btn d-btn-ghost">+ {cfg.js.one}</button>
+          {emergencyOn(state) && <button onClick={() => setSubmit("decl")} className="d-btn d-btn-maroon col-span-3">+ {cfg.decl.one} (Emergency Debate)</button>}
         </div>
       )}
     </div>

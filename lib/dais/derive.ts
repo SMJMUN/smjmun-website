@@ -1,6 +1,6 @@
 import { P5, findCountry } from "./countries";
 import { SCORE_LABELS } from "./defaults";
-import type { Ballot, LogEntry, Motion, PointKind, RoomState, ScoreKey, Seat, SourceDue, Timer, Vote, VoteResult, YieldKind } from "./types";
+import type { Ballot, Gov, LogEntry, Motion, MotionType, PointKind, RoomState, ScoreKey, Seat, SourceDue, Timer, Vote, VoteResult, YieldKind } from "./types";
 
 // ─── Timers ───────────────────────────────────────────────────────
 
@@ -75,7 +75,7 @@ export function counts(s: RoomState) {
 
 // ─── Motions ──────────────────────────────────────────────────────
 
-const TYPE_FIXED_RANK: Partial<Record<Motion["type"], number>> = { close: -2, suspend: -1, custom: 99 };
+const TYPE_FIXED_RANK: Partial<Record<Motion["type"], number>> = { close: -2, suspend: -1, emergency: -0.5, censure: 10, challenge: 20, qa: 21, ofoa: 22, pres: 23, custom: 99 };
 
 export function motionRank(s: RoomState, m: Motion): number {
   const fixed = TYPE_FIXED_RANK[m.type];
@@ -100,22 +100,25 @@ export function motionLabel(s: RoomState, m: Pick<Motion, "type" | "name">): str
  * day, whatever happened to it. Suspending the meeting is exempt (lunch,
  * end of day).
  */
-export function motionText(s: RoomState, m: Pick<Motion, "type" | "name" | "topic" | "total" | "per">) {
+const NO_REPEAT_CHECK: MotionType[] = ["suspend", "pres", "ofoa", "emergency"];
+
+export function motionText(s: RoomState, m: Pick<Motion, "type" | "name" | "topic" | "total" | "per" | "with">) {
   const norm = (x: string | undefined) => (x ?? "").toLowerCase().replace(/\s+/g, " ").trim();
   // speaking time only belongs to a mod caucus or a tour de table
   const per = m.type === "mod" || m.type === "tour" ? m.per || 0 : 0;
-  return [m.type, norm(motionLabel(s, m)), norm(m.topic), m.total || 0, per].join("|");
+  return [m.type, norm(motionLabel(s, m)), norm(m.topic), m.total || 0, per, (m.with ?? []).join(",")].join("|");
 }
 
 export type MotionLog = Extract<RoomState["log"][number], { t: "motion" }>;
 
 /** The earlier raising of this same motion, if any (null for suspend). */
-export function repeatOf(s: RoomState, m: Pick<Motion, "id" | "type" | "name" | "topic" | "total" | "per">): MotionLog | null {
-  if (m.type === "suspend") return null;
+export function repeatOf(s: RoomState, m: Pick<Motion, "id" | "type" | "name" | "topic" | "total" | "per" | "with">): MotionLog | null {
+  // exempt: suspending (lunch, end of day), and motions that are repeated by design
+  if (NO_REPEAT_CHECK.includes(m.type)) return null;
   const key = motionText(s, m);
   for (const e of s.log) {
-    if (e.t !== "motion" || e.id === m.id || e.type === "suspend") continue;
-    const k = [e.type, (e.title ?? "").toLowerCase().replace(/\s+/g, " ").trim(), (e.topic ?? "").toLowerCase().replace(/\s+/g, " ").trim(), e.total || 0, e.type === "mod" || e.type === "tour" ? e.per || 0 : 0].join("|");
+    if (e.t !== "motion" || e.id === m.id || NO_REPEAT_CHECK.includes(e.type)) continue;
+    const k = [e.type, (e.title ?? "").toLowerCase().replace(/\s+/g, " ").trim(), (e.topic ?? "").toLowerCase().replace(/\s+/g, " ").trim(), e.total || 0, e.type === "mod" || e.type === "tour" ? e.per || 0 : 0, (e.with ?? []).join(",")].join("|");
     if (k === key) return e;
   }
   return null;
@@ -127,6 +130,33 @@ export function repeatMessage(s: RoomState, e: MotionLog) {
   const what = e.outcome === "pending" ? "is still on the floor" : e.outcome === "passed" ? "passed" : e.outcome === "failed" ? "failed" : "lapsed";
   return `This motion was already raised${by} on Day ${e.day ?? 1} and ${what}. The same motion cannot be raised again.`;
 }
+
+// ─── Step 6: Presidential Statement, Emergency Debate ──────────────
+
+export const MAX_PRES = 3;
+export const EMERGENCY_MAX_MODS = 5;
+export const GOV_NAMES: Record<Gov, string> = { pm: "Prime Minister", president: "President", monarch: "King / Queen", other: "Head of State" };
+
+/** Presidential Statements a delegation has given in this committee (passed motions). */
+export function presUsed(s: RoomState, seat: string, except?: string) {
+  return s.log.filter((e) => e.t === "motion" && e.type === "pres" && e.by === seat && e.outcome === "passed" && e.id !== except).length;
+}
+
+/** The Emergency Debate in progress, if any. */
+export function emergencyOn(s: RoomState) {
+  return s.emergency && s.emergency.endedAt == null ? s.emergency : null;
+}
+
+export const EMERGENCY_RULES = [
+  "Lasts up to 3 hours (no minimum).",
+  "No outside observers: only the Secretariat General may attend.",
+  "No speakers' list. Each speaker gets 1.5 minutes.",
+  "At most 5 moderated caucuses.",
+  "Only the Point of Personal Privilege is allowed.",
+  "No Presidential Statements.",
+  "One fifth of the committee must be present.",
+  "The committee writes a Declaration (working papers and resolutions may be used, no introductory clauses): at least 1 author and 3 signatories, approved by the EB, after at least one unmoderated caucus.",
+];
 
 /** Today's "motion to begin the formal session", once recorded. */
 export function openingMotion(s: RoomState): MotionLog | null {
@@ -199,7 +229,7 @@ export function speakersFit(total: number, per: number) {
 export function motionNeeds(s: RoomState, m: Motion) {
   const c = counts(s);
   const th = s.settings.motions.thresholds[m.type] ?? "simple";
-  return { th, needed: th === "two3" ? c.twoThirds : c.simple, of: c.present };
+  return { th, needed: th === "chair" ? 0 : th === "two3" ? c.twoThirds : c.simple, of: c.present };
 }
 
 // ─── Moderated caucus capacity ─────────────────────────────────────

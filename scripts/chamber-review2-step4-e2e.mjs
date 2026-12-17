@@ -178,8 +178,14 @@ try {
   step("Secretariat General pop-up: debate started");
   await act([{ type: "intro.open", doc: dr1.id }]);
   await org.bringToFront();
-  await org.getByTestId("dr-alert").waitFor({ timeout: 20000 });
-  ok(/Debate on the draft resolution has started/i.test(await org.getByTestId("dr-alert").innerText()), "SG sees “Debate on the draft resolution has started”");
+  // any earlier alert still queued (e.g. the second DR) is dismissed first
+  await until(async () => {
+    const a = org.getByTestId("dr-alert");
+    if (!(await a.count())) return false;
+    if (/Debate on the draft resolution has started/i.test(await a.innerText())) return true;
+    await a.getByRole("button", { name: /^OK/ }).click();
+    return false;
+  }, "SG sees “Debate on the draft resolution has started”", 30000);
   await shot(org, "05-sg-debate");
 } catch (e) {
   ok(false, `crashed: ${e.message}`);

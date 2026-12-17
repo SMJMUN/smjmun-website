@@ -3,8 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Clock3, CornerUpRight, MessageSquareReply, Pause, Play, RotateCcw, SkipForward, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { fmt, fmtSec, modRoom, motionLabel, presentSeats, remaining, seatName, YIELD_NAMES, type YieldLog } from "@/lib/dais/derive";
-import type { SpeakerList, YieldKind } from "@/lib/dais/types";
+import { fmt, fmtSec, GOV_NAMES, modRoom, motionLabel, presentSeats, remaining, seatName, YIELD_NAMES, type YieldLog } from "@/lib/dais/derive";
+import type { Motion, SpeakerList, YieldKind } from "@/lib/dais/types";
 import { Flag, Popover, SeatSearch } from "../ui";
 import { useIsModerator, useR } from "../ctx";
 import { useNow } from "../../_lib/store";
@@ -121,6 +121,7 @@ export function SpeakerStage() {
           <>
             <Flag iso={curSeat.iso} name={curSeat.name} size={168} className={cn("shadow-[0_20px_50px_-15px_rgba(22,8,9,0.45)]", isRunning && "d-live-ring")} />
             <div className="mt-4 text-center text-3xl font-extrabold tracking-tight sm:text-4xl">{curSeat.name}</div>
+            {f.k === "mod" && <RoleTag m={f.m} seat={cur.seat} />}
             {cur.from && <div className="text-xs font-semibold text-[var(--d-gold-2)]" data-testid="yielded-by">{inYield ? "Now on the time yielded" : "Yielded"} by {seatName(state, cur.from)}</div>}
             {cur.yieldTo && <YieldChip id={cur.yieldTo.id} />}
             <div className="relative mt-1 flex items-baseline gap-2">
@@ -158,7 +159,7 @@ export function SpeakerStage() {
               </button>
               <div className="d-tray" role="group" aria-label="Floor tools">
                 <AddTimeButton disabled={!cur} />
-                {f.k === "gsl" && <YieldButton disabled={!cur || !!cur.yieldTo} />}
+                {(f.k === "gsl" || (f.k === "mod" && f.m.type === "pres")) && <YieldButton disabled={!cur || !!cur.yieldTo} pres={f.k === "mod"} />}
                 <RtrButton />
                 <RemarkButton current={cur ? { seat: cur.seat, sp: cur.sp } : null} />
               </div>
@@ -174,7 +175,7 @@ export function SpeakerStage() {
             <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--d-muted)]">Total</span>
             <TimeText t={f.total} className="text-sm" />
             <TimeBar t={f.total} className="flex-1" />
-            {mod && <CaucusButtons />}
+            {mod && <CaucusButtons noExtend={f.m.type === "challenge"} />}
           </div>
         )}
         {f.k === "tour" && (
@@ -342,23 +343,24 @@ const YIELD_OPTIONS: { k: YieldKind; label: string }[] = [
 ];
 
 /** GSL yields (SMJMUN): next speaker, Executive Board, questions, comments. */
-function YieldButton({ disabled }: { disabled: boolean }) {
+function YieldButton({ disabled, pres }: { disabled: boolean; pres?: boolean }) {
   const { state, dispatch } = useR();
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<"questions" | "comments" | null>(null);
   const [who, setWho] = useState<string[]>([]);
   const now = useNow();
-  const cur = state.gsl.cur;
+  // after a Presidential Statement the head of state yields to questions (two are required)
+  const cur = pres ? (state.floor.k === "mod" ? state.floor.list.cur : null) : state.gsl.cur;
   const left = cur ? Math.max(0, remaining(cur.timer, now)) : 0;
-  const next = state.gsl.queue[0];
+  const next = pres ? undefined : state.gsl.queue[0];
   const close = () => {
     setOpen(false);
     setKind(null);
     setWho([]);
   };
   const go = (to: YieldKind) => {
-    if (dispatch({ type: "sp.yield", list: "gsl", to, ...(to === "questions" || to === "comments" ? { seats: who } : {}) })) close();
+    if (dispatch({ type: "sp.yield", list: pres ? "floor" : "gsl", to, ...(to === "questions" || to === "comments" ? { seats: who } : {}) })) close();
   };
   return (
     <>
@@ -399,7 +401,8 @@ function YieldButton({ disabled }: { disabled: boolean }) {
           </div>
         ) : (
           <div className="grid gap-1.5">
-            {YIELD_OPTIONS.map(({ k, label }) => (
+            {pres && <p className="text-[11px] font-semibold text-[var(--d-maroon)]">Two yields to questions are required after a Presidential Statement.</p>}
+            {YIELD_OPTIONS.filter(({ k }) => !pres || k === "questions").map(({ k, label }) => (
               <button
                 key={k}
                 disabled={k === "next" && !next}
@@ -543,4 +546,14 @@ function MoreInQueue({ ids, start }: { ids: string[]; start: number }) {
       </Popover>
     </>
   );
+}
+
+/** Who this speaker is in a challenge / one for one against / presidential statement. */
+function RoleTag({ m, seat }: { m: Motion; seat: string }) {
+  let tag = "";
+  if (m.type === "ofoa") tag = m.with?.[0] === seat ? "Speaking for" : m.with?.[1] === seat ? "Speaking against" : "";
+  else if (m.type === "challenge") tag = m.by === seat ? "Challenger" : m.with?.includes(seat) ? "Challenged" : "";
+  else if (m.type === "pres" && m.by === seat) tag = `${GOV_NAMES[m.gov ?? "other"]} ${m.leader ?? ""}`.trim();
+  if (!tag) return null;
+  return <div className="mt-0.5 rounded-full bg-[var(--d-gold-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--d-gold-2)]" data-testid="role-tag">{tag}</div>;
 }

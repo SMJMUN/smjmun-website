@@ -5,12 +5,12 @@
  */
 import { findCountry } from "./countries";
 import {
-  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, POINT_NAMES, presentSeats, remaining, repeatMessage, repeatOf, seatName, appealsLeft, censureOf, MAX_APPEALS_PER_DAY,
+  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, POINT_NAMES, presentSeats, remaining, repeatMessage, repeatOf, seatName, appealsLeft, censureOf, MAX_APPEALS_PER_DAY, emergencyOn, GOV_NAMES, presUsed, MAX_PRES, EMERGENCY_MAX_MODS,
   resetT, startT, vetoHolders, votingSeats,
 } from "./derive";
 import { migrate } from "./defaults";
 import type {
-  Actor, Amendment, Ballot, Doc, Floor, LogEntry, Motion, MotionType, PointStatus, DocKind, RoomState, Seat, Segment, Settings, Slot, SourceDue, SpeakerList,
+  Actor, Amendment, Ballot, Doc, Floor, Gov, LogEntry, Motion, MotionType, PointStatus, DocKind, RoomState, Seat, Segment, Settings, Slot, SourceDue, SpeakerList,
   Vote, YieldKind,
 } from "./types";
 
@@ -168,6 +168,14 @@ function leaveFloor(s: RoomState, now: number) {
 
 function backToGsl(s: RoomState, now: number) {
   leaveFloor(s, now);
+  const em = emergencyOn(s);
+  if (em) {
+    // no speakers' list in an Emergency Debate: back to the emergency floor
+    const m: Motion = { id: em.motion, type: "emergency", topic: em.topic, name: "", by: null, total: Math.round(em.timer.dur / 1000), per: 0, order: "az", at: em.at };
+    s.floor = { k: "custom", m, timer: null };
+    openSeg(s, "custom", `Emergency Debate · ${em.topic}`, null, now);
+    return;
+  }
   s.floor = { k: "gsl" };
   openSeg(s, "gsl", "General Speakers' List", null, now);
 }
@@ -218,9 +226,41 @@ function acceptMotion(s: RoomState, m: Motion, now: number, pin?: unknown) {
     if (next) openVote(s, next.id, now);
     return;
   }
+  if (m.type === "censure") {
+    // a motion to censure passed by 2/3: the EB still confirms (and says for how long) or overrules it
+    const target = m.with?.[0];
+    if (target) s.censures.push({ id: nid(s), seat: target, reason: m.topic, how: "motion", by: m.by, status: "passed", vote: null, until: null, day: s.day, at: now, endedAt: null });
+    return;
+  }
   leaveFloor(s, now);
   const by = m.by && s.seats.some((x) => x.id === m.by) ? m.by : null;
+  const here = (x: string) => s.seats.some((y) => y.id === x) && (s.att[x] === "P" || s.att[x] === "PV") && !censureOf(s, x);
   switch (m.type) {
+    case "challenge":
+    case "ofoa":
+    case "pres": {
+      // a short speakers' list: challenger + challenged / for + against / the head of state
+      const ids = (m.type === "challenge" ? [by, ...(m.with ?? [])] : m.type === "ofoa" ? m.with ?? [] : [by]).filter((x): x is string => !!x && here(x));
+      const list: SpeakerList = { queue: [], cur: null, sec: m.per, pin: null };
+      s.floor = { k: "mod", m, list, total: newTimer(m.total * 1000) };
+      if (ids[0]) list.cur = makeSlot(s, ids[0], m.per);
+      list.queue = ids.slice(1);
+      if (m.type === "pres" && by) {
+        const d = s.presDrafts.find((x) => x.seat === by && x.status === "approved");
+        if (d) d.status = "used";
+      }
+      break;
+    }
+    case "qa":
+      s.floor = { k: "qa", m, target: m.with?.[0] ?? "", max: m.n ?? 5, asks: [] };
+      break;
+    case "emergency": {
+      const timer = newTimer(m.total * 1000);
+      startT(timer, now);
+      s.emergency = { motion: m.id, topic: m.topic, timer, at: now, day: s.day, endedAt: null };
+      s.floor = { k: "custom", m, timer: null };
+      break;
+    }
     case "mod": {
       const list: SpeakerList = { queue: [], cur: null, sec: m.per, pin: null };
       s.floor = { k: "mod", m, list, total: newTimer(m.total * 1000) };
@@ -261,7 +301,7 @@ function acceptMotion(s: RoomState, m: Motion, now: number, pin?: unknown) {
 function parseMotion(s: RoomState, raw: unknown, now: number): Motion {
   const r = (raw ?? {}) as Record<string, unknown>;
   const type = r.type as MotionType;
-  if (!["mod", "unmod", "tour", "cotw", "custom", "suspend", "close"].includes(type)) fail("Choose a motion type.");
+  if (!["mod", "unmod", "tour", "cotw", "custom", "suspend", "close", "challenge", "qa", "ofoa", "pres", "censure", "emergency"].includes(type)) fail("Choose a motion type.");
   const by = r.by ? seatOf(s, r.by).id : null;
   const m: Motion = {
     id: id(r.id, "motion id"),
@@ -285,7 +325,91 @@ function parseMotion(s: RoomState, raw: unknown, now: number): Motion {
     m.total = m.per * presentSeats(s).length;
   }
   if (type !== "custom") m.name = "";
+  const others = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).slice(0, 40).map((x: unknown) => seatOf(s, x).id))] as string[];
+  const em = emergencyOn(s);
+  if (em) {
+    // Emergency Debate rules
+    if (type === "pres") fail("There is no Presidential Statement during an Emergency Debate.");
+    if (type === "emergency") fail("An Emergency Debate is already in progress.");
+    if (type === "mod") {
+      const mods = s.segs.filter((g) => g.kind === "mod" && g.at >= em.at).length;
+      if (mods >= EMERGENCY_MAX_MODS) fail(`An Emergency Debate allows at most ${EMERGENCY_MAX_MODS} moderated caucuses.`);
+    }
+  }
+  switch (type) {
+    case "challenge": {
+      // informal debate between two or more delegations: chair approval only, max 3 minutes, not extendable
+      if (!by) fail("Who is challenging?");
+      m.with = others(r.with).filter((x) => x !== by);
+      if (!m.with.length) fail("Choose the delegation(s) being challenged.");
+      if (!m.topic) fail("What is the challenge about?");
+      m.total = Math.min(m.total || 180, 180);
+      if (m.total < 10) fail("Set the time (up to 3 minutes).");
+      m.per = Math.min(m.per || 60, m.total);
+      m.answer = r.answer === "accepted" || r.answer === "denied" ? r.answer : null;
+      break;
+    }
+    case "qa": {
+      if (!by) fail("Who raised the Q&A session?");
+      const t = others(r.with).filter((x) => x !== by);
+      if (!t.length) fail("Which delegation answers the questions?");
+      m.with = [t[0]];
+      m.n = num(r.n ?? 5, 1, 5, "Questions");
+      m.total = 0;
+      m.per = 0;
+      break;
+    }
+    case "ofoa": {
+      // before a vote: one speaker for, one against, 60 or 90 seconds (the EB chooses)
+      m.per = m.per === 90 ? 90 : 60;
+      m.total = m.per * 2;
+      const w = (Array.isArray(r.with) ? r.with : []).slice(0, 2).map((x: unknown) => seatOf(s, x).id);
+      if (w.length !== 2) fail("Choose who speaks for and who speaks against.");
+      if (w[0] === w[1]) fail("The speaker for and the speaker against must be different delegations.");
+      m.with = w;
+      break;
+    }
+    case "pres": {
+      if (!by) fail("Which delegation gives the Presidential Statement?");
+      const gov = (["pm", "president", "monarch", "other"] as Gov[]).find((g) => g === r.gov) ?? fail("Choose the form of government.");
+      m.gov = gov;
+      m.leader = str(r.leader, 80, "Leader");
+      if (m.leader.length < 2) fail("Write the name of the head of state or government.");
+      m.text = optStr(r.text, 4000);
+      m.per = num(r.per || 90, 10, 600, "Time");
+      m.total = m.per;
+      if (presUsed(s, by!, m.id) >= MAX_PRES) fail(`${seatName(s, by!)} has given ${MAX_PRES} Presidential Statements, the most allowed.`, "PRES_LIMIT");
+      break;
+    }
+    case "censure": {
+      if (!by) fail("Which delegation moves the censure?");
+      const t = others(r.with).filter((x) => x !== by);
+      if (!t.length) fail("Which delegation should be censured?");
+      if (censureOf(s, t[0])) fail(`${seatName(s, t[0])} is already censured.`);
+      m.with = [t[0]];
+      if (m.topic.length < 3) fail("Write why the delegation should be censured.");
+      m.total = 0;
+      m.per = 0;
+      break;
+    }
+    case "emergency": {
+      if (!m.topic) fail("What is the emergency?");
+      if (m.total < 60 || m.total > 3 * 3600) fail("An Emergency Debate lasts up to 3 hours.");
+      const members = s.seats.filter((x) => !x.observer).length;
+      const need = Math.ceil(members / 5);
+      if (presentSeats(s).length < need) fail(`One fifth of the committee (${need}) must be present for an Emergency Debate.`);
+      m.per = 0;
+      break;
+    }
+  }
   return m;
+}
+
+/** A question in a Q&A session or to the head of state after a Presidential Statement. */
+function logAsk(s: RoomState, seat: string, target: string, follow: boolean, motion: string, now: number) {
+  const aid = nid(s);
+  s.log.push({ t: "ask", id: aid, seat, target, follow, motion, at: now, seg: segId(s), day: s.day });
+  return aid;
 }
 
 // ─── Documents ────────────────────────────────────────────────────
@@ -524,7 +648,7 @@ function patchSettings(s: RoomState, section: unknown, value: unknown) {
 
 // ─── Permissions ──────────────────────────────────────────────────
 
-const MODERATOR_ONLY = /^(q\.|sp\.|gsl\.|aside\.|rtr\.|motion\.|caucus\.|clock\.|cotw\.|intro\.|vote\.(?!cast)|amend\.(vote|record)|session\.(begin|motion)|yield\.|point\.|att\.all|day\.set)/;
+const MODERATOR_ONLY = /^(q\.|sp\.|gsl\.|aside\.|rtr\.|motion\.|caucus\.|clock\.|cotw\.|intro\.|vote\.(?!cast)|amend\.(vote|record)|session\.(begin|motion)|yield\.|point\.|qa\.|emergency\.|att\.all|day\.set)/;
 
 export function checkPermission(s: RoomState, a: Action, actor: Actor) {
   if (actor.kind === "system") return;
@@ -537,6 +661,7 @@ export function checkPermission(s: RoomState, a: Action, actor: Actor) {
     // appeals and impeachment requests come from any delegate, even a censured one
     if (a.type === "appeal.raise" || a.type === "impeach.raise") return;
     if (censureOf(s, actor.seat)) fail("You have been censured. You cannot take part in this committee session.", "CENSURED");
+    if (a.type === "pres.draft") return;
     if (a.type === "att.set") {
       if (!s.settings.access.ownStatus) fail("The chair has turned off self roll call.", "FORBIDDEN");
       if (a.id !== actor.seat) fail("You can only change your own status.", "FORBIDDEN");
@@ -728,6 +853,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     // ── Speakers lists (GSL / moderated caucus / tour de table) ─────
     case "q.add": {
       const { list, mode } = listFor(s, a.list);
+      if (mode === "gsl" && emergencyOn(s)) fail("There is no speakers' list in an Emergency Debate.");
       addToList(s, mode, list, seatOf(s, a.seat), now);
       return;
     }
@@ -814,7 +940,9 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     case "sp.yield": {
       // SMJMUN rules: yields happen only in the GSL.
       const { list, mode } = listFor(s, a.list);
-      if (mode !== "gsl") fail("Yields are only allowed in the General Speakers' List.");
+      const pres = mode === "mod" && s.floor.k === "mod" && s.floor.m.type === "pres";
+      if (mode !== "gsl" && !pres) fail("Yields are only allowed in the General Speakers' List.");
+      if (pres && a.to !== "questions") fail("After a Presidential Statement the head of state yields to questions.");
       const cur = list.cur;
       if (!cur) fail("No one is speaking.");
       if (cur!.yieldTo) fail("This speaker has already yielded.");
@@ -854,6 +982,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     // ── Points from the floor ──────────────────────────────────────
     case "point.raise": {
       const kind = (["ppp", "ppi", "poi", "poc"] as const).find((k) => k === a.kind) ?? fail("Choose the point.");
+      if (kind !== "ppp" && emergencyOn(s)) fail("Only a Point of Personal Privilege is allowed in an Emergency Debate.");
       const by = a.by == null ? null : seatOf(s, a.by).id;
       const on = a.on == null ? null : seatOf(s, a.on).id;
       const source = optStr(a.source, 200) || null;
@@ -1038,6 +1167,78 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       return;
     }
 
+    // ── Step 6 motions ─────────────────────────────────────────────
+    case "motion.answer": {
+      // the challenged delegation accepts or denies; if denied, the EB pushes it or cancels it
+      const m = s.motions.find((x) => x.id === a.id) ?? fail("That motion is no longer on the floor.");
+      if (m.type !== "challenge") fail("Only a challenge is answered by the delegation.");
+      m.answer = a.accept ? "accepted" : "denied";
+      return;
+    }
+    case "qa.ask": {
+      const f = s.floor;
+      if (f.k !== "qa" && !(f.k === "mod" && f.m.type === "pres")) fail("No Q&A session is on the floor.");
+      const seat = seatOf(s, a.seat);
+      requirePresent(s, seat);
+      const follow = !!a.follow;
+      if (f.k === "qa") {
+        if (seat.id === f.target) fail(`${seat.name} answers the questions.`);
+        const mine = f.asks.filter((x) => x.seat === seat.id);
+        if (follow) {
+          if (!mine.length) fail(`${seat.name} has not asked a question yet.`);
+          if (mine.some((x) => x.follow)) fail(`${seat.name} has already asked a follow-up.`);
+        } else {
+          if (mine.length) fail(`${seat.name} has already asked a question. Each delegation asks one (plus a follow-up if the chair allows).`);
+          if (f.asks.filter((x) => !x.follow).length >= f.max) fail(`All ${f.max} questions have been asked.`);
+        }
+        const aid = logAsk(s, seat.id, f.target, follow, f.m.id, now);
+        f.asks.push({ id: aid, seat: seat.id, follow, at: now });
+      } else if (f.k === "mod") {
+        const target = f.m.by ?? fail("Who gave the statement?");
+        if (seat.id === target) fail(`${seat.name} answers the questions.`);
+        logAsk(s, seat.id, target, follow, f.m.id, now);
+      }
+      return;
+    }
+    case "qa.undo": {
+      const f = s.floor;
+      if (f.k === "qa") f.asks = f.asks.filter((x) => x.id !== a.id);
+      s.log = s.log.filter((e) => !(e.t === "ask" && e.id === a.id));
+      return;
+    }
+    case "emergency.end": {
+      const em = emergencyOn(s) ?? fail("No Emergency Debate is in progress.");
+      pauseT(em.timer, now);
+      em.endedAt = now;
+      backToGsl(s, now);
+      return;
+    }
+    case "pres.draft": {
+      // a delegate types the statement; the EB reads it and approves or asks for changes
+      const seat = actor.kind === "delegate" ? actor.seat : seatOf(s, a.seat).id;
+      const gov = (["pm", "president", "monarch", "other"] as Gov[]).find((g) => g === a.gov) ?? fail("Choose the form of government.");
+      const leader = str(a.leader, 80, "Leader");
+      if (leader.length < 2) fail("Write the name of the head of state or government.");
+      const text = str(a.text, 4000, "Statement");
+      if (text.length < 10) fail("Write the statement.");
+      if (presUsed(s, seat) >= MAX_PRES) fail(`${seatName(s, seat)} has given ${MAX_PRES} Presidential Statements, the most allowed.`, "PRES_LIMIT");
+      s.presDrafts = s.presDrafts.filter((x) => !(x.seat === seat && (x.status === "pending" || x.status === "changes")));
+      s.presDrafts.push({ id: typeof a.id === "string" ? id(a.id, "statement") : nid(s), seat, gov, leader, text, status: actor.kind === "chair" ? "approved" : "pending", remark: "", at: now });
+      return;
+    }
+    case "pres.review": {
+      if (actor.kind !== "chair" && actor.kind !== "system") fail("Only the Executive Board approves a statement.", "FORBIDDEN");
+      const d = s.presDrafts.find((x) => x.id === a.id) ?? fail("Statement not found.");
+      if (d.status !== "pending") fail("That statement has already been reviewed.");
+      if (a.ok) d.status = "approved";
+      else {
+        d.remark = str(a.remark, 500, "Remark");
+        if (!d.remark) fail("Write what should change.");
+        d.status = "changes";
+      }
+      return;
+    }
+
     // ── EB remark on a delegate outside a speech ───────────────────
     case "remark.add": {
       if (actor.kind !== "chair") fail("Only the Executive Board can write remarks.");
@@ -1078,7 +1279,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       let i = s.motions.findIndex((x) => compareMotions(s, m, x) < 0);
       if (i < 0) i = s.motions.length;
       s.motions.splice(i, 0, m);
-      s.log.push({ t: "motion", id: m.id, type: m.type, title: motionLabel(s, m), by: m.by, outcome: "pending", at: now, seg: segId(s), detail: describeMotion(s, m), total: m.total, per: m.per, topic: m.topic, day: s.day });
+      s.log.push({ t: "motion", id: m.id, type: m.type, title: motionLabel(s, m), by: m.by, outcome: "pending", at: now, seg: segId(s), detail: describeMotion(s, m), total: m.total, per: m.per, topic: m.topic, day: s.day, ...(m.with?.length ? { with: m.with } : {}) });
       return;
     }
     case "motion.edit": {
@@ -1090,7 +1291,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       m.at = s.motions[i].at;
       s.motions[i] = m;
       const e = s.log.find((x) => x.t === "motion" && x.id === m.id) as Extract<LogEntry, { t: "motion" }> | undefined;
-      if (e) Object.assign(e, { type: m.type, title: motionLabel(s, m), by: m.by, detail: describeMotion(s, m), total: m.total, per: m.per, topic: m.topic });
+      if (e) Object.assign(e, { type: m.type, title: motionLabel(s, m), by: m.by, detail: describeMotion(s, m), total: m.total, per: m.per, topic: m.topic, with: m.with });
       return;
     }
     case "motion.move": {
@@ -1132,6 +1333,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     case "caucus.extend": {
       const ms = num(a.sec, -3600, 3600, "Time") * 1000;
       const f = s.floor;
+      if (f.k === "mod" && f.m.type === "challenge" && ms > 0) fail("A challenge cannot be extended (3 minutes at most).");
       if (f.k === "mod") {
         f.total.dur = Math.max(0, f.total.dur + ms);
         // A speaker whose slot was clipped to the caucus time left gets the
@@ -1168,6 +1370,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
         m.total = total;
         if (f.k === "mod") f.total.dur = total * 1000;
         else if (f.k === "unmod" || f.k === "cotw") f.timer.dur = total * 1000;
+        else if (f.k === "qa") m.total = 0;
         else if (total === 0) f.timer = null;
         else if (f.timer) f.timer.dur = total * 1000;
         else f.timer = newTimer(total * 1000);
@@ -1220,7 +1423,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
     // ── Documents ──────────────────────────────────────────────────
     case "doc.submit": {
       const d = a.doc ?? {};
-      const kind = d.kind === "wp" ? "wp" : d.kind === "dr" ? "dr" : d.kind === "js" ? "js" : fail("Choose a document type.");
+      const kind = d.kind === "wp" ? "wp" : d.kind === "dr" ? "dr" : d.kind === "js" ? "js" : d.kind === "decl" ? "decl" : fail("Choose a document type.");
       const cfg = s.settings.docs[kind as DocKind];
       const live = s.docs.filter((x) => x.kind === kind && x.status !== "rejected");
       if (cfg.max > 0 && live.length >= cfg.max) fail(`The limit of ${cfg.max} ${cfg.many.toLowerCase()} has been reached.`);
@@ -1241,6 +1444,13 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
           if (other) fail(`${seatName(s, au)} is already an author of ${other.code}. A delegation can author only one draft resolution (it can still sign others).`, "AUTHOR_TAKEN");
         }
       }
+      if (kind === "decl") {
+        // Emergency Debate declaration: 1+ author, 3+ signatories, after an unmoderated caucus, EB approval
+        const em = emergencyOn(s) ?? fail("A declaration is submitted during an Emergency Debate.");
+        if (!authors.length) fail("A declaration needs at least one author.");
+        if (sponsors.length < 3) fail("A declaration needs at least three signatories.");
+        if (!s.segs.some((g) => g.kind === "unmod" && g.at >= em.at)) fail("Hold at least one unmoderated caucus to write the declaration first.");
+      }
       const subject = kind === "js" ? optStr(d.subject, 300) : "";
       if (kind === "js") {
         if (authors.length < 2) fail("A joint statement needs at least two authors.");
@@ -1257,7 +1467,7 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       if (s.docs.some((x) => x.id === doc.id)) fail("Duplicate document.");
       s.docs.push(doc);
       // joint statements always need the EB's approval when delegates send them
-      const needsApproval = !!bySeat && (s.settings.docs.approve || kind === "js");
+      const needsApproval = !!bySeat && (s.settings.docs.approve || kind === "js" || kind === "decl");
       if (!needsApproval) markDocSubmitted(s, doc, now);
       return;
     }
@@ -1837,6 +2047,12 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
 }
 
 export function describeMotion(s: RoomState, m: Motion): string {
+  const names = (ids?: string[]) => (ids ?? []).map((x) => seatName(s, x)).join(", ");
+  if (m.type === "challenge") return [m.topic, `challenging ${names(m.with)}`, m.answer === "denied" ? "denied by the challenged delegation" : m.answer === "accepted" ? "accepted" : ""].filter(Boolean).join(" · ");
+  if (m.type === "qa") return `${names(m.with)} answers · up to ${m.n ?? 5} questions`;
+  if (m.type === "ofoa") return [m.topic, m.with?.length === 2 ? `for: ${seatName(s, m.with[0])}, against: ${seatName(s, m.with[1])}` : "", `${m.per}s each`].filter(Boolean).join(" · ");
+  if (m.type === "pres") return [`${GOV_NAMES[m.gov ?? "other"]} ${m.leader ?? ""}`.trim(), `${m.per}s`].join(" · ");
+  if (m.type === "censure") return `${names(m.with)} · ${m.topic}`;
   const fit = m.type === "mod" ? ` · ${Math.ceil(m.total / Math.max(1, m.per))} speakers` : "";
   const t = m.total ? `${Math.floor(m.total / 60)}:${String(m.total % 60).padStart(2, "0")}` : "";
   const per = m.per ? ` / ${Math.floor(m.per / 60)}:${String(m.per % 60).padStart(2, "0")}` : "";

@@ -122,11 +122,10 @@ try {
   await btn(/End caucus/i).first().click();
   await until(async () => (await S()).floor.k === "gsl", "caucus ended");
 
-  step("Custom motion asks for its time");
+  step("Only the SMJMUN motions are offered (step 6: Custom removed)");
   await btn(/Motions/i).first().click();
   await btn(/Raise|New motion|\+ Motion/i).first().click().catch(() => {});
-  await btn(/^Custom$/i).first().click();
-  await until(async () => (await page.getByText("Time (optional, 0 = no clock)").count()) > 0, "custom motion form shows a time field");
+  await until(async () => (await page.getByTestId("mt-emergency").count()) > 0 && (await btn(/^Custom$/i).count()) === 0, "motion list: Challenge … Emergency Debate, no Custom");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
@@ -158,13 +157,13 @@ try {
   await until(async () => (await S()).phase === "live", "Day 2 session begins");
 
   await act([
-    { type: "motion.raise", motion: { id: "ad1", type: "custom", name: "Adjourn the debate", by: id("Japan"), total: 600, per: 0 } },
+    { type: "motion.raise", motion: { id: "ad1", type: "unmod", topic: "Adjourn the debate", by: id("Japan"), total: 600, per: 0 } },
     { type: "motion.reject", id: "ad1" },
   ]);
   await btn(/Motions/i).first().click();
   await btn(/Raise a motion/i).first().click({ timeout: 3000 }).catch(() => {}); // empty floor opens the form directly
-  await btn(/^Custom$/i).first().click();
-  await page.getByPlaceholder(/Point of order on the voting order/).fill("  adjourn THE debate");
+  await page.getByTestId("mt-unmod").click();
+  await page.getByLabel("Agenda").fill("  adjourn THE debate");
   await until(async () => (await page.getByTestId("repeat-motion").count()) > 0, "repeat motion warning shows");
   ok(/Day 2/.test(await page.getByTestId("repeat-motion").innerText()), "warning says who raised it and when");
   ok(await btn(/Raise motion/i).isDisabled(), "Raise is disabled for a repeat");

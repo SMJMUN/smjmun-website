@@ -25,6 +25,7 @@ import { OverdueSources, PointsModal } from "./Points";
 import { RemarkModal, SpeechMarksCard } from "./FloorRemarks";
 import { pendingSources } from "@/lib/dais/derive";
 import { AppealPopup, DisciplineModal, disciplineBadge } from "./Discipline";
+import { EmergencyBar, PresDraftPopup, QaStage } from "./NewMotions";
 import { useNow } from "../../_lib/store";
 
 type Modal = null | "motions" | "points" | "appeals" | "docs" | "settings" | "score" | "code" | "chat" | "tutorial";
@@ -113,7 +114,7 @@ export function Console() {
   else if (state.intro) stage = <IntroView />;
   else {
     const k = state.floor.k;
-    stage = k === "gsl" || k === "mod" || k === "tour" ? <SpeakerStage /> : k === "unmod" ? <UnmodStage /> : k === "cotw" ? <CotwStage /> : <NoticeStage />;
+    stage = k === "gsl" || k === "mod" || k === "tour" ? <SpeakerStage /> : k === "qa" ? <QaStage /> : k === "unmod" ? <UnmodStage /> : k === "cotw" ? <CotwStage /> : <NoticeStage />;
   }
   const pendingDocs = state.docs.filter((d) => d.status === "pending").length;
   const now = useNow();
@@ -188,6 +189,7 @@ export function Console() {
           </div>
         </header>
         <AnnounceBanner />
+        <EmergencyBar />
         <MicRequestBanner />
         {waiting > 0 && mod && (
           <button onClick={() => setModal("settings")} className="relative z-10 bg-[var(--d-gold-soft)] px-4 py-1.5 text-center text-xs font-semibold text-[var(--d-gold-2)]">
@@ -215,6 +217,7 @@ export function Console() {
       {modal === null && <OverdueSources />}
       <DisciplineModal open={modal === "appeals"} onClose={close} />
       {modal === null && <AppealPopup />}
+      {modal === null && <PresDraftPopup />}
       <DocumentsModal open={modal === "docs"} onClose={close} />
       <SettingsModal open={modal === "settings"} onClose={close} initial={waiting ? "people" : "access"} />
       <ScoreboardModal open={modal === "score"} onClose={close} />

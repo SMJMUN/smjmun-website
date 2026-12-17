@@ -41,6 +41,7 @@ export function primaryTimer(s: RoomState): Timer | null {
   if (f.k === "gsl") return s.gsl.cur?.timer ?? null;
   if (f.k === "mod" || f.k === "tour") return f.list.cur?.timer ?? null;
   if (f.k === "unmod" || f.k === "cotw") return f.timer;
+  if (f.k === "qa") return null;
   return f.timer ?? null;
 }
 

@@ -232,6 +232,10 @@ function Floor({ s }: { s: RoomState }) {
     }
   }
 
+  if (!clock && s.emergency && s.emergency.endedAt == null) {
+    clock = s.emergency.timer;
+    clockLabel = "Emergency Debate";
+  }
   const sp = speaker ? seat(speaker.id) : null;
   const running = speaker?.timer.at != null;
   return (
@@ -546,6 +550,7 @@ function Feed({ s }: { s: RoomState }) {
     if (e.t === "yield") return <>{yieldText(s, e)}</>;
     if (e.t === "point") return <>{pointText(s, e)}</>;
     if (e.t === "remark") return <>EB remark on <b>{seatName(s, e.seat)}</b> · {e.ctx}{e.pts ? ` · ${e.pts > 0 ? "+" : ""}${e.pts}` : ""}</>;
+    if (e.t === "ask") return <><b>{seatName(s, e.seat)}</b> {e.follow ? "asked a follow-up to" : "asked"} <b>{seatName(s, e.target)}</b></>;
     if (e.t === "doc") return <>Document submitted{e.seats.length ? ` · ${e.seats.map((x) => seatName(s, x)).slice(0, 3).join(", ")}` : ""}</>;
     return <>Vote: <b>{e.title}</b> → <b className="uppercase">{e.outcome}</b>{e.yes != null ? ` (${e.yes}–${e.no}–${e.abs})` : ""}</>;
   };

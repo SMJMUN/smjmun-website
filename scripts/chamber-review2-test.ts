@@ -373,5 +373,104 @@ ok(s.settings.points.ask === true && newRoomState().settings.points.pointMarks =
   ok(floorRows(s, sid("Japan")).some((r) => r.what.startsWith("Censured")), "censure is in the delegate's record");
 }
 
+// ── Step 6: new motions ──
+{
+  const ind: Actor = { kind: "delegate", member: "d1", seat: sid("India") };
+  const ids = ["India", "Bhutan", "Japan", "Argentina"].map(sid);
+  for (const c of s.censures) if (censureOf(s, c.seat)?.id === c.id) act({ type: "censure.lift", id: c.id });
+  act({ type: "att.all", v: "PV" });
+  const raise = (m: Record<string, unknown>) => act({ type: "motion.raise", motion: { id: `x${Math.random().toString(36).slice(2, 8)}`, ...m } });
+  const last = () => s.motions[s.motions.length - 1];
+
+  // challenge: chair only, max 3 min, not extendable; denied → EB pushes or cancels
+  expectFail({ type: "motion.raise", motion: { id: "ch0", type: "challenge", by: ids[0], topic: "Water", with: [] } }, "challenge needs who is challenged");
+  act({ type: "motion.raise", motion: { id: "ch1", type: "challenge", by: ids[0], topic: "Water sharing", with: [ids[2], ids[3]], total: 600 } });
+  const ch = s.motions.find((m) => m.id === "ch1")!;
+  ok(ch.total === 180 && ch.with?.length === 2, "challenge capped at 3 minutes, several delegations challenged");
+  act({ type: "motion.answer", id: "ch1", accept: false });
+  ok(s.motions.find((m) => m.id === "ch1")?.answer === "denied", "challenged delegation denies");
+  act({ type: "motion.accept", id: "ch1" });
+  ok(s.floor.k === "mod" && s.floor.m.type === "challenge" && s.floor.list.cur?.seat === ids[0] && s.floor.list.queue.join() === [ids[2], ids[3]].join(), "EB pushes it: challenger then the challenged speak");
+  expectFail({ type: "caucus.extend", sec: 60 }, "a challenge cannot be extended");
+
+  // Q&A: up to n questions, one each, one follow-up
+  act({ type: "motion.raise", motion: { id: "qa1", type: "qa", by: ids[0], with: [ids[2]], n: 2 } });
+  act({ type: "motion.accept", id: "qa1" });
+  ok(s.floor.k === "qa" && s.floor.target === ids[2] && s.floor.max === 2, "Q&A session: Japan answers up to 2 questions");
+  act({ type: "qa.ask", seat: ids[1] });
+  expectFail({ type: "qa.ask", seat: ids[1] }, "each delegation asks once");
+  act({ type: "qa.ask", seat: ids[1], follow: true });
+  expectFail({ type: "qa.ask", seat: ids[1], follow: true }, "only one follow-up");
+  expectFail({ type: "qa.ask", seat: ids[2] }, "the target does not ask");
+  act({ type: "qa.ask", seat: ids[0] });
+  expectFail({ type: "qa.ask", seat: ids[3] }, "no more than the questions allowed");
+  ok(s.log.filter((e) => e.t === "ask" && e.motion === "qa1").length === 3, "questions recorded (who asked)");
+  ok(floorRows(s, ids[1]).some((r) => /Asked/.test(r.what)) && floorRows(s, ids[2]).some((r) => /Answered/.test(r.what)), "records: who asked and who answered");
+
+  // one for one against
+  expectFail({ type: "motion.raise", motion: { id: "of0", type: "ofoa", with: [ids[0], ids[0]] } }, "for and against must differ");
+  act({ type: "motion.raise", motion: { id: "of1", type: "ofoa", topic: "DR 1/1", with: [ids[0], ids[1]], per: 90 } });
+  act({ type: "motion.accept", id: "of1" });
+  ok(s.floor.k === "mod" && s.floor.m.type === "ofoa" && s.floor.list.sec === 90 && s.floor.list.cur?.seat === ids[0] && s.floor.list.queue[0] === ids[1], "one for, one against: 90 s each");
+
+  // presidential statement: govt + leader, max 3, yields to questions
+  expectFail({ type: "motion.raise", motion: { id: "ps0", type: "pres", by: ids[0], gov: "pm" } }, "leader name needed");
+  act({ type: "pres.draft", id: "pd1", gov: "pm", leader: "Narendra Modi", text: "Friends, India stands for peace and water for all." }, ind);
+  ok(s.presDrafts[0]?.status === "pending", "delegate's statement waits for the EB");
+  act({ type: "pres.review", id: "pd1", ok: false, remark: "Add one line on the agenda" });
+  ok(s.presDrafts[0].status === "changes", "EB asks for changes");
+  act({ type: "pres.draft", id: "pd2", gov: "pm", leader: "Narendra Modi", text: "Friends, India stands for peace and shared rivers." }, ind);
+  act({ type: "pres.review", id: "pd2", ok: true });
+  ok(s.presDrafts.length === 1 && s.presDrafts[0].status === "approved", "resubmitted and approved");
+  for (let i = 1; i <= 3; i++) {
+    act({ type: "motion.raise", motion: { id: `ps${i}`, type: "pres", by: ids[0], gov: "pm", leader: "Narendra Modi" } });
+    act({ type: "motion.accept", id: `ps${i}` });
+  }
+  ok(s.floor.k === "mod" && s.floor.m.type === "pres" && s.floor.list.cur?.seat === ids[0] && s.floor.list.sec === 90, "head of state on the floor for 90 s");
+  ok(s.presDrafts[0].status === "used", "approved statement is used");
+  expectFail({ type: "motion.raise", motion: { id: "ps4", type: "pres", by: ids[0], gov: "pm", leader: "Narendra Modi" } }, "a 4th Presidential Statement is refused");
+  act({ type: "sp.start" });
+  tick(20);
+  act({ type: "sp.yield", list: "floor", to: "questions", seats: [ids[1], ids[2]] });
+  ok(s.log.some((e) => e.t === "yield" && e.kind === "questions" && e.seat === ids[0]), "head of state yields to questions");
+
+  // censure as a motion → EB confirms
+  act({ type: "motion.raise", motion: { id: "cn1", type: "censure", by: ids[1], with: [ids[3]], topic: "Keeps interrupting" } });
+  act({ type: "motion.accept", id: "cn1" });
+  const cn = s.censures[s.censures.length - 1];
+  ok(cn.seat === ids[3] && cn.status === "passed" && cn.how === "motion", "censure motion passed: waits for the EB");
+  act({ type: "censure.decide", id: cn.id, confirm: true, until: s.day });
+  ok(!!censureOf(s, ids[3]), "EB confirms the censure");
+  act({ type: "censure.lift", id: cn.id });
+
+  // emergency debate
+  act({ type: "motion.raise", motion: { id: "em1", type: "emergency", topic: "Dam burst", total: 3 * 3600 } });
+  act({ type: "motion.accept", id: "em1" });
+  ok(!!s.emergency && s.emergency.endedAt == null && s.floor.k === "custom", "emergency debate starts");
+  expectFail({ type: "q.add", list: "gsl", seat: ids[0] }, "no speakers' list in an emergency");
+  expectFail({ type: "point.raise", kind: "poi", by: ids[0], on: ids[1], source: "x" }, "only PPP in an emergency");
+  act({ type: "point.raise", kind: "ppp", by: ids[0] });
+  expectFail({ type: "motion.raise", motion: { id: "ps9", type: "pres", by: ids[1], gov: "president", leader: "X Y" } }, "no presidential statement in an emergency");
+  expectFail({ type: "doc.submit", doc: { id: "dc0", kind: "decl", title: "Dam declaration", authors: [ids[0]], sponsors: [ids[1], ids[2], ids[3]] } }, "declaration needs an unmod first");
+  act({ type: "motion.raise", motion: { id: "um1", type: "unmod", topic: "Write the declaration", total: 420 } });
+  act({ type: "motion.accept", id: "um1" });
+  act({ type: "caucus.end" });
+  ok(s.floor.k === "custom" && s.floor.m.type === "emergency", "after the caucus, back to the emergency floor (not the GSL)");
+  expectFail({ type: "doc.submit", doc: { id: "dc1", kind: "decl", title: "Dam declaration", authors: [ids[0]], sponsors: [ids[1], ids[2]] } }, "declaration needs 3 signatories");
+  act({ type: "doc.submit", doc: { id: "dc2", kind: "decl", title: "Dam declaration", authors: [ids[0]], sponsors: [ids[1], ids[2], ids[3]] } }, ind);
+  ok(s.docs.find((d) => d.id === "dc2")?.status === "pending", "declaration waits for EB approval");
+  for (let i = 0; i < 5; i++) {
+    act({ type: "motion.raise", motion: { id: `em-m${i}`, type: "mod", topic: `Relief ${i}`, total: 120, per: 90 } });
+    act({ type: "motion.accept", id: `em-m${i}` });
+  }
+  expectFail({ type: "motion.raise", motion: { id: "em-m6", type: "mod", topic: "Relief 6", total: 120, per: 90 } }, "at most 5 moderated caucuses");
+  act({ type: "emergency.end" });
+  ok(s.emergency?.endedAt != null && s.floor.k === "gsl", "EB ends the emergency debate");
+  act({ type: "q.add", list: "gsl", seat: ids[0] });
+  ok(s.gsl.queue.includes(ids[0]) || s.gsl.cur?.seat === ids[0], "speakers' list is back");
+  void last;
+  void raise;
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

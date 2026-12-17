@@ -13,7 +13,8 @@ export const DEFAULT_SETTINGS: Settings = {
   clock: { startOnNext: false },
   motions: {
     order: ["cotw", "tour", "unmod", "mod"],
-    enabled: { cotw: true, tour: true, unmod: true, mod: true },
+    // SMJMUN rules: no consultation of the whole, no tour de table
+    enabled: { cotw: false, tour: false, unmod: true, mod: true },
     names: {
       mod: "Moderated Caucus",
       unmod: "Unmoderated Caucus",

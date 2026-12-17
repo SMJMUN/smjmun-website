@@ -5,7 +5,7 @@
  */
 import { findCountry } from "./countries";
 import {
-  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, presentSeats, remaining,
+  compareMotions, computeResult, elapsed, modRoom, motionLabel, newTimer, pauseT, presentSeats, remaining, repeatMessage, repeatOf,
   resetT, startT, vetoHolders, votingSeats,
 } from "./derive";
 import { migrate } from "./defaults";
@@ -29,7 +29,8 @@ export interface Ctx {
   actor: Actor;
 }
 
-export const MAX_MOTIONS = 15;
+export const MAX_MOTIONS = 5;
+export const OPENING_MOTION = "Motion to begin the formal session";
 const MAX_SEATS = 400;
 
 // ─── Input helpers (actions arrive from the network) ───────────────
@@ -451,7 +452,7 @@ function patchSettings(s: RoomState, section: unknown, value: unknown) {
 
 // ─── Permissions ──────────────────────────────────────────────────
 
-const MODERATOR_ONLY = /^(q\.|sp\.|gsl\.|aside\.|rtr\.|motion\.|caucus\.|clock\.|cotw\.|intro\.|vote\.(?!cast)|amend\.(vote|record)|session\.begin|att\.all|day\.set)/;
+const MODERATOR_ONLY = /^(q\.|sp\.|gsl\.|aside\.|rtr\.|motion\.|caucus\.|clock\.|cotw\.|intro\.|vote\.(?!cast)|amend\.(vote|record)|session\.(begin|motion)|att\.all|day\.set)/;
 
 export function checkPermission(s: RoomState, a: Action, actor: Actor) {
   if (actor.kind === "system") return;
@@ -614,6 +615,16 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       if (!s.moderator && actor.kind === "chair") s.moderator = actor.chair;
       return;
     }
+    case "session.motion": {
+      // "Motion to begin the formal session", raised by a delegation before
+      // the roll call of each day. It goes to that delegation's record.
+      const by = seatOf(s, a.by).id;
+      const mid = `open-${s.day}`;
+      const e = s.log.find((x) => x.t === "motion" && x.id === mid) as Extract<LogEntry, { t: "motion" }> | undefined;
+      if (e) e.by = by;
+      else s.log.push({ t: "motion", id: mid, type: "custom", title: OPENING_MOTION, by, outcome: "passed", at: now, seg: segId(s), detail: "", day: s.day });
+      return;
+    }
     case "session.end":
       leaveFloor(s, now);
       finishAside(s, now);
@@ -770,6 +781,8 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       if (s.motions.length >= MAX_MOTIONS) fail(`Up to ${MAX_MOTIONS} motions can be on the floor at once.`);
       const m = parseMotion(s, a.motion, now);
       if (["mod", "unmod", "tour", "cotw"].includes(m.type) && !s.settings.motions.enabled[m.type as "mod"]) fail("That motion is turned off in settings.");
+      const prior = repeatOf(s, m);
+      if (prior) fail(repeatMessage(s, prior), "REPEAT_MOTION");
       let i = s.motions.findIndex((x) => compareMotions(s, m, x) < 0);
       if (i < 0) i = s.motions.length;
       s.motions.splice(i, 0, m);
@@ -780,6 +793,8 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       const m = parseMotion(s, a.motion, now);
       const i = s.motions.findIndex((x) => x.id === m.id);
       if (i < 0) fail("That motion is no longer on the floor.");
+      const prior = repeatOf(s, m);
+      if (prior) fail(repeatMessage(s, prior), "REPEAT_MOTION");
       m.at = s.motions[i].at;
       s.motions[i] = m;
       const e = s.log.find((x) => x.t === "motion" && x.id === m.id) as Extract<LogEntry, { t: "motion" }> | undefined;
@@ -801,7 +816,16 @@ function reduce(s: RoomState, a: Action, { now, actor }: Ctx) {
       const [m] = s.motions.splice(i, 1);
       const e = s.log.find((x) => x.t === "motion" && x.id === m.id) as Extract<LogEntry, { t: "motion" }> | undefined;
       if (e) e.outcome = a.type === "motion.accept" ? "passed" : "failed";
-      if (a.type === "motion.accept") acceptMotion(s, m, now);
+      if (a.type === "motion.accept") {
+        // Rules of procedure: once a motion passes, every other motion on
+        // the floor fails.
+        for (const o of s.motions) {
+          const oe = s.log.find((x) => x.t === "motion" && x.id === o.id) as Extract<LogEntry, { t: "motion" }> | undefined;
+          if (oe) oe.outcome = "failed";
+        }
+        s.motions = [];
+        acceptMotion(s, m, now);
+      }
       return;
     }
     case "motion.clear":

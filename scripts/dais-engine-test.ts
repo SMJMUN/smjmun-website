@@ -120,6 +120,9 @@ ok(s.moderator === "c2", "Christian takes the gavel");
 act({ type: "gavel.take" }, peter);
 
 // ── Motions ──
+ok(!s.settings.motions.enabled.cotw && !s.settings.motions.enabled.tour, "SMJMUN rooms start without consultation of the whole / tour de table");
+// the engine still runs them for rooms that turn them on
+act({ type: "settings.patch", section: "motions", value: { enabled: { cotw: true, tour: true, unmod: true, mod: true } } });
 const m = (o: Record<string, unknown>) => ({ type: "motion.raise", motion: { id: `m${Math.random().toString(36).slice(2, 8)}`, ...o } });
 act(m({ type: "mod", topic: "Policing in Haiti", by: sid("DR Congo"), total: 600, per: 60 }));
 act(m({ type: "unmod", by: sid("Greece"), total: 600 }));
@@ -159,16 +162,25 @@ if (s.floor.k === "mod") ok(Math.round(remaining(s.floor.total, now) / 1000) ===
 act({ type: "caucus.end" });
 ok(s.floor.k === "gsl", "caucus ended back to GSL");
 
+// once a motion passes, every other motion on the floor fails
+ok(s.motions.length === 0, "other motions fail once one passes");
+ok(s.log.filter((e) => e.t === "motion" && e.outcome === "failed").length === 4, "the 4 others are recorded as failed");
+expectFail(m({ type: "unmod", by: sid("Greece"), total: 600 }), "REPEAT_MOTION", "the same motion cannot be raised again");
+expectFail(m({ type: "unmod", by: sid("India"), total: 600 }), "REPEAT_MOTION", "not even by another delegation");
+expectFail(m({ type: "custom", name: "INTRODUCE an  amendment", by: sid("France") }), "REPEAT_MOTION", "case and spacing do not make it new");
+
 // unmod
+act(m({ type: "unmod", by: sid("Greece"), total: 900 }));
 const unmod = s.motions.find((x) => x.type === "unmod")!;
 act({ type: "motion.accept", id: unmod.id });
 act({ type: "clock.start" });
 tick(13);
 act({ type: "caucus.extend", sec: 300 });
-if (s.floor.k === "unmod") ok(Math.round(remaining(s.floor.timer, now) / 1000) === 887, "unmod extended by 5 min");
+if (s.floor.k === "unmod") ok(Math.round(remaining(s.floor.timer, now) / 1000) === 1187, "unmod extended by 5 min");
 act({ type: "caucus.end" });
 
 // cotw
+act(m({ type: "cotw", by: sid("India"), total: 700 }));
 const cotw = s.motions.find((x) => x.type === "cotw")!;
 act({ type: "motion.accept", id: cotw.id });
 act({ type: "clock.start" });
@@ -183,6 +195,7 @@ const cotwSpeeches = s.log.filter((e) => e.t === "speech" && e.mode === "cotw");
 ok(cotwSpeeches.length === 2 && (cotwSpeeches[1] as { ms: number }).ms === 10000, "cotw tracks each speaker's time (pause excluded)");
 
 // tour de table Z→A starting with proposer
+act(m({ type: "tour", by: sid("Netherlands"), per: 50, order: "za" }));
 const tour = s.motions.find((x) => x.type === "tour")!;
 act({ type: "motion.accept", id: tour.id });
 if (s.floor.k === "tour") {
@@ -190,6 +203,7 @@ if (s.floor.k === "tour") {
   ok(seatName(s, s.floor.list.queue[0]) === "Luxembourg", `then Z→A: ${seatName(s, s.floor.list.queue[0])}`);
 }
 act({ type: "caucus.end" });
+act(m({ type: "custom", name: "Adjourn the debate", by: sid("France") }));
 act({ type: "motion.reject", id: s.motions[0].id });
 ok(s.motions.length === 0, "motion rejected");
 

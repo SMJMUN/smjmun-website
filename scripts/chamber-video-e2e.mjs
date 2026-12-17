@@ -1,4 +1,11 @@
 /**
+ * LEGACY (Nov 2026). Walks the "Gavelling" chair-guide video, including
+ * features SMJMUN removed in the Dec 2026 founder review: consultation of the
+ * whole, tour de table, P5 veto, several motions passing one after another,
+ * raising the same motion twice, and beginning without the opening motion.
+ * It no longer passes as written; scripts/chamber-review2-e2e.mjs covers the
+ * current rules.
+ *
  * SMJ Chamber — the chair-guide walkthrough, clicked through in a real browser.
  * Follows the "how to chair a MUN committee" tutorial feature by feature and
  * checks the room state on the server after each step:

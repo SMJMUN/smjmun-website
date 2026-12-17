@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Copy, Eye, EyeOff, Gavel, Languages, ListOrdered, Pencil, Plus, Shield, Star, Trash2, UserX, Users, Volume2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { CoreMotion, Settings } from "@/lib/dais/types";
+import { SMJ_MOTIONS, type CoreMotion, type Settings } from "@/lib/dais/types";
 import { SCORE_LABELS } from "@/lib/dais/defaults";
 import { uid } from "@/lib/dais/engine";
 import { Flag, Info, Modal, Toggle } from "../ui";
@@ -11,7 +11,7 @@ import { useR } from "../ctx";
 import { daisFetch, toast } from "../../_lib/store";
 import { knock } from "../../_lib/sound";
 import { LANGS, setLang, useLang } from "../../_lib/i18n";
-import { AbstainPanel, DevicesPanel, ThresholdPanel, VetoPanel } from "./VoteView";
+import { AbstainPanel, DevicesPanel, ThresholdPanel } from "./VoteView";
 
 type Section = "access" | "motions" | "voting" | "points" | "people";
 
@@ -204,12 +204,13 @@ function Motions() {
   const m = state.settings.motions;
   const d = state.settings.docs;
   const [editing, setEditing] = useState<string | null>(null);
+  const shown = m.order.filter((k) => (SMJ_MOTIONS as readonly string[]).includes(k));
   const move = (i: number, dir: -1 | 1) => {
-    const order = [...m.order];
+    const order = [...shown];
     const j = i + dir;
     if (j < 0 || j >= order.length) return;
     [order[i], order[j]] = [order[j], order[i]];
-    patch("motions", { order });
+    patch("motions", { order: [...order, ...m.order.filter((k) => !shown.includes(k))] });
   };
   const rename = (k: string, v: string) => patch("motions", { names: { ...m.names, [k]: v.trim() || m.names[k as CoreMotion] } });
   return (
@@ -219,7 +220,7 @@ function Motions() {
         <div>
           <Sub icon={ListOrdered} title="Motion types" info="Top = most disruptive, voted on first. Rename to match your rules of procedure (e.g. Round Robin)." />
           <ul className="space-y-1.5">
-            {m.order.map((k, i) => (
+            {shown.map((k, i) => (
               <li key={k} className="flex items-center gap-2 rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] px-3 py-2">
                 <span className="w-4 text-sm font-black text-[var(--d-gold-2)]">{i + 1}</span>
                 {editing === k ? (
@@ -234,7 +235,7 @@ function Motions() {
                 </select>
                 <span className="flex flex-col">
                   <button aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0} className="disabled:opacity-20"><ArrowUp size={11} /></button>
-                  <button aria-label="Move down" onClick={() => move(i, 1)} disabled={i === m.order.length - 1} className="disabled:opacity-20"><ArrowDown size={11} /></button>
+                  <button aria-label="Move down" onClick={() => move(i, 1)} disabled={i === shown.length - 1} className="disabled:opacity-20"><ArrowDown size={11} /></button>
                 </span>
                 <Toggle on={m.enabled[k]} onChange={(v) => patch("motions", { enabled: { ...m.enabled, [k]: v } })} label={`Enable ${m.names[k]}`} />
               </li>
@@ -265,10 +266,6 @@ function Motions() {
                 </span>
               </li>
             ))}
-            <li className="flex items-center justify-between rounded-xl border border-[var(--d-line)] bg-[var(--d-paper)] px-3 py-2">
-              <span>Consultation timer</span>
-              <Toggle on={m.cotwTimer} onChange={(v) => patch("motions", { cotwTimer: v })} />
-            </li>
           </ul>
         </div>
       </div>
@@ -305,7 +302,6 @@ function Voting() {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="d-card p-4"><Sub icon={Gavel} title="Pass threshold" /><ThresholdPanel /></div>
         <div className="d-card p-4"><Sub icon={Check} title="Abstentions & ballot" /><AbstainPanel /></div>
-        <div className="d-card p-4"><Sub icon={Shield} title="Veto power" /><VetoPanel /></div>
         <div className="d-card p-4"><Sub icon={Users} title="How delegations vote" /><DevicesPanel /></div>
       </div>
     </div>

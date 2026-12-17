@@ -56,7 +56,7 @@ export default function DaisHome() {
             {[
               [ListChecks, "Roll call & quorum"],
               [Gavel, "Motions ranked for you"],
-              [Vote, "Voting with vetoes & rights"],
+              [Vote, "Voting with rights"],
               [Trophy, "Scoring for awards"],
             ].map(([Icon, t]) => {
               const I = Icon as typeof Gavel;

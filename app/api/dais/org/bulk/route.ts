@@ -49,7 +49,6 @@ export const POST = route(async (request) => {
       state = apply(state, { type: "chairs.set", chairs: c.chairs.map((name) => ({ id: uid("c"), name })) }, { now, actor: sys });
       state = apply(state, { type: "seats.add", seats: c.seats.map((x) => ({ id: uid("s"), ...x })) }, { now, actor: sys });
       if (body.event) state = apply(state, { type: "event.set", event: body.event }, { now, actor: sys });
-      if (preset?.short === "UNSC") state = apply(state, { type: "settings.patch", section: "voting", value: { veto: "p5" } }, { now, actor: sys });
     } catch (e) {
       if (e instanceof EngineError) throw badRequest(`${c.short}: ${e.message}`);
       throw e;

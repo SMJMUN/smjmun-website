@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Pencil, Smartphone } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { presentSeats } from "@/lib/dais/derive";
-import { CommitteeIcon } from "../ui";
+import { openingMotion, presentSeats, seatName } from "@/lib/dais/derive";
+import { OPENING_MOTION } from "@/lib/dais/engine";
+import { CommitteeIcon, Flag, SeatSearch } from "../ui";
 import { Qr, joinUrl } from "../Qr";
 import { useR } from "../ctx";
 import { AddSeat, BulkAttendance, Counters, RollCallList } from "./RollCallList";
@@ -48,9 +49,40 @@ export function TopicEditor({ dark = true, className }: { dark?: boolean; classN
   );
 }
 
+/** Before the roll call: who raised the motion to begin the formal session. */
+function OpeningMotion() {
+  const { state, dispatch } = useR();
+  const m = openingMotion(state);
+  const [change, setChange] = useState(false);
+  return (
+    <div className="mb-3 rounded-xl bg-white/5 p-3" data-testid="opening-motion">
+      <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--d-gold)]">Day {state.day} · {OPENING_MOTION}</div>
+      {m?.by && !change ? (
+        <div className="mt-2 flex items-center gap-2 text-sm">
+          <Flag iso={state.seats.find((x) => x.id === m.by)?.iso} name={seatName(state, m.by)} size={22} />
+          <span className="flex-1">Raised by <b>{seatName(state, m.by)}</b></span>
+          <button onClick={() => setChange(true)} className="text-[10px] font-bold uppercase text-[var(--d-side-muted)] hover:text-white">Change</button>
+        </div>
+      ) : (
+        <div className="mt-2">
+          <SeatSearch
+            placeholder="Raised by… (type a country)"
+            dark
+            options={state.seats.map((x) => ({ id: x.id, name: x.name, iso: x.iso }))}
+            onPick={(id) => {
+              if (dispatch({ type: "session.motion", by: id })) setChange(false);
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function RollCallScreen() {
   const { state, dispatch, code } = useR();
   const present = presentSeats(state).length;
+  const opened = !!openingMotion(state);
   return (
     <div className="d-stage relative min-h-[100dvh] px-3 py-6 sm:px-6">
       <div className="d-laurel" />
@@ -96,12 +128,14 @@ export function RollCallScreen() {
             <RollCallList />
           </div>
           <div className="border-t border-[var(--d-side-line)] p-4">
+            <OpeningMotion />
             <button
               onClick={() => dispatch({ type: "session.begin" })}
-              disabled={present === 0}
-              className={cn("w-full rounded-xl py-3 text-xs font-extrabold uppercase tracking-[0.14em] transition", present ? "bg-[#f4ebe0] text-[var(--d-ink)] hover:bg-white" : "bg-white/10 text-white/40")}
+              disabled={present === 0 || !opened}
+              className={cn("w-full rounded-xl py-3 text-xs font-extrabold uppercase tracking-[0.14em] transition", present && opened ? "bg-[#f4ebe0] text-[var(--d-ink)] hover:bg-white" : "bg-white/10 text-white/40")}
+              data-testid="begin-session"
             >
-              {present ? <span className="inline-flex items-center gap-2">Begin session <ArrowRight size={14} /></span> : "Mark at least 1 delegate present"}
+              {!opened ? "Record the motion to begin the session first" : present ? <span className="inline-flex items-center gap-2">Begin session <ArrowRight size={14} /></span> : "Mark at least 1 delegate present"}
             </button>
           </div>
         </section>

@@ -150,13 +150,15 @@ try {
   await chair.getByRole("button", { name: /Moderator/ }).first().click();
   await chair.getByRole("button", { name: "Peter Shah" }).click();
   await chair.locator("#pw").fill(unsc.chair);
-  await chair.getByRole("button", { name: /Open chair panel/ }).click();
+  await chair.getByRole("button", { name: /Open Executive Board panel/ }).click();
   await chair.getByRole("button", { name: /Start session/ }).waitFor({ timeout: 30000 });
   ok(true, "chair panel opened with chair code");
   await shot(chair, "e2e-04-chair-setup");
   await chair.getByRole("button", { name: /Start session/ }).click();
   await chair.getByRole("button", { name: "All P+V" }).click();
   await chair.getByRole("button", { name: "No", exact: true }).click().catch(() => {});
+  await chair.getByPlaceholder("Raised by… (type a country)").fill("Kenya");
+  await chair.getByPlaceholder("Raised by… (type a country)").press("Enter");
   await chair.getByRole("button", { name: /Begin session/ }).click();
   const skip = chair.getByRole("button", { name: /skip tutorial/i });
   await skip.waitFor({ timeout: 15000 }).then(() => skip.click()).catch(() => {});

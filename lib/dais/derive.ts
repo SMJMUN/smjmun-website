@@ -82,6 +82,45 @@ export function motionLabel(s: RoomState, m: Pick<Motion, "type" | "name">): str
   return s.settings.motions.names[m.type];
 }
 
+/**
+ * A motion's full text (type, name, agenda and times), case and spacing
+ * ignored. The same text can never be raised twice in a committee, on any
+ * day, whatever happened to it. Suspending the meeting is exempt (lunch,
+ * end of day).
+ */
+export function motionText(s: RoomState, m: Pick<Motion, "type" | "name" | "topic" | "total" | "per">) {
+  const norm = (x: string | undefined) => (x ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  // speaking time only belongs to a mod caucus or a tour de table
+  const per = m.type === "mod" || m.type === "tour" ? m.per || 0 : 0;
+  return [m.type, norm(motionLabel(s, m)), norm(m.topic), m.total || 0, per].join("|");
+}
+
+export type MotionLog = Extract<RoomState["log"][number], { t: "motion" }>;
+
+/** The earlier raising of this same motion, if any (null for suspend). */
+export function repeatOf(s: RoomState, m: Pick<Motion, "id" | "type" | "name" | "topic" | "total" | "per">): MotionLog | null {
+  if (m.type === "suspend") return null;
+  const key = motionText(s, m);
+  for (const e of s.log) {
+    if (e.t !== "motion" || e.id === m.id || e.type === "suspend") continue;
+    const k = [e.type, (e.title ?? "").toLowerCase().replace(/\s+/g, " ").trim(), (e.topic ?? "").toLowerCase().replace(/\s+/g, " ").trim(), e.total || 0, e.type === "mod" || e.type === "tour" ? e.per || 0 : 0].join("|");
+    if (k === key) return e;
+  }
+  return null;
+}
+
+/** "Mod caucus on X was raised by Bhutan on Day 1 and failed." */
+export function repeatMessage(s: RoomState, e: MotionLog) {
+  const by = e.by ? ` by ${seatName(s, e.by)}` : "";
+  const what = e.outcome === "pending" ? "is still on the floor" : e.outcome === "passed" ? "passed" : e.outcome === "failed" ? "failed" : "lapsed";
+  return `This motion was already raised${by} on Day ${e.day ?? 1} and ${what}. The same motion cannot be raised again.`;
+}
+
+/** Today's "motion to begin the formal session", once recorded. */
+export function openingMotion(s: RoomState): MotionLog | null {
+  return (s.log.find((x) => x.t === "motion" && x.id === `open-${s.day}`) as MotionLog | undefined) ?? null;
+}
+
 export function speakersFit(total: number, per: number) {
   if (per <= 0 || total <= 0) return { n: 0, last: 0 };
   const n = Math.ceil(total / per);

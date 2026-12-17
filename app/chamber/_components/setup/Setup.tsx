@@ -63,8 +63,6 @@ export function Setup() {
       const b = BUNDLES.find((x) => x.key === p.bundle)!;
       actions.push({ type: "seats.add", seats: b.members.map((n) => ({ id: uid("s"), name: n })) });
     }
-    // The Security Council comes with the P5 veto, as in the real council.
-    if (p.short === "UNSC" && s.settings.voting.veto === "off") actions.push({ type: "settings.patch", section: "voting", value: { veto: "p5" } });
     dispatch(actions as never);
     setNameOpen(false);
   }

@@ -1,5 +1,5 @@
 /**
- * SMJ Chamber — founder review round 2, step 1 (bugs + wording) in a real
+ * SMJ Chamber — founder review round 2, steps 1-2 (bugs, wording, motion rules) in a real
  * browser: edit the motion on the floor, extend a clipped moderated caucus,
  * custom motion time, Day 2 roll call, Secretariat General wording, labelled
  * code copy + share, Live floor shows committees that have not started.
@@ -143,6 +143,49 @@ try {
   ok(Object.keys(s.att).length === 0, "attendance cleared for Day 2");
   await shot(page, "02-day2-rollcall");
 
+  step("Step 2: motion to begin the session, repeat motions, one passes → rest fail");
+  await act([{ type: "att.all", v: "P" }]);
+  const begin = page.getByTestId("begin-session");
+  await until(async () => await begin.isDisabled(), "Begin is locked until the opening motion is recorded");
+  await page.getByTestId("opening-motion").locator("input").fill("Ind");
+  await page.keyboard.press("Enter");
+  await until(async () => (await S()).log.some((x) => x.id === "open-2" && x.by === id("India")), "opening motion recorded with its raiser");
+  await until(async () => !(await begin.isDisabled()), "Begin unlocks after the opening motion");
+  await shot(page, "05-opening-motion");
+  await begin.click();
+  await until(async () => (await S()).phase === "live", "Day 2 session begins");
+
+  await act([
+    { type: "motion.raise", motion: { id: "ad1", type: "custom", name: "Adjourn the debate", by: id("Japan"), total: 600, per: 0 } },
+    { type: "motion.reject", id: "ad1" },
+  ]);
+  await btn(/Motions/i).first().click();
+  await btn(/Raise a motion/i).first().click({ timeout: 3000 }).catch(() => {}); // empty floor opens the form directly
+  await btn(/^Custom$/i).first().click();
+  await page.getByPlaceholder(/Point of order on the voting order/).fill("  adjourn THE debate");
+  await until(async () => (await page.getByTestId("repeat-motion").count()) > 0, "repeat motion warning shows");
+  ok(/Day 2/.test(await page.getByTestId("repeat-motion").innerText()), "warning says who raised it and when");
+  ok(await btn(/Raise motion/i).isDisabled(), "Raise is disabled for a repeat");
+  await shot(page, "06-repeat-motion");
+  await page.locator(".d-pop").getByRole("button", { name: "Close" }).first().click();
+
+  await act([
+    { type: "motion.raise", motion: { id: "p1", type: "custom", name: "Vote on clause order", by: id("India"), total: 0 } },
+    { type: "motion.raise", motion: { id: "p2", type: "custom", name: "Read draft aloud", by: id("Bhutan"), total: 0 } },
+  ]);
+  // the console must have synced both motions before the modal opens on its vote list
+  await until(async () => /Motions\s*2/i.test(await page.locator("body").innerText()), "console shows 2 motions on the floor");
+  await btn(/Motions/i).first().click();
+  await btn(/Accept/).first().click();
+  await until(async () => /The other motion on the floor failed automatically/i.test(await page.locator("body").innerText()), "toast: the other motion failed automatically");
+  await until(async () => {
+    const x = await S();
+    return x.motions.length === 0 && ["p1", "p2"].map((m) => x.log.find((y) => y.id === m)?.outcome).sort().join() === "failed,passed";
+  }, "server: one passed, the other failed");
+  await shot(page, "07-accept-toast");
+  await page.keyboard.press("Escape");
+  await act([{ type: "caucus.end" }]).catch(() => {});
+
   step("Secretariat General wording + Live floor + code share");
   await page.goto(`${BASE}/chamber`);
   await until(async () => /secretariat general/i.test(await page.locator("body").innerText()) && !/\borganizer\b/i.test(await page.locator("body").innerText()), "landing says Secretariat General (not Organizer)");
@@ -164,7 +207,7 @@ try {
   // a not-started room must show on the Live floor even when another room is live
   const created2 = await (await ctx.request.post(`${BASE}/api/dais/rooms`, { data: {} })).json();
   await ctx.request.post(`${BASE}/api/dais/r/${created2.code}/act`, { headers: { "x-dais-token": created2.token }, data: { actions: [{ type: "committee.set", short: "WHO", topic: "Review 2 not started" }, { type: "event.set", event: "Review2 E2E Conference" }] } });
-  await act([{ type: "att.all", v: "PV" }, { type: "session.begin" }]); // first room live again
+  if ((await S()).phase !== "live") await act([{ type: "att.all", v: "PV" }, { type: "session.begin" }]); // first room live again
   await page.getByRole("button", { name: /^Live floor/ }).first().click();
   await page.getByTestId("overview").waitFor({ timeout: 30000 });
   await until(async () => (await page.getByTestId("show-not-started").count()) > 0 || (await page.getByText("Review 2 not started").count()) > 0, "Live floor points to committees that have not started");
@@ -172,6 +215,7 @@ try {
   globalThis.__extra = created2.code;
 } catch (e) {
   ok(false, `crashed: ${e.message}`);
+  await shot(page, "zz-crash").catch(() => {});
 } finally {
   ok(errors.length === 0, `no page errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
   // clean up the test rooms

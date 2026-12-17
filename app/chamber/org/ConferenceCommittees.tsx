@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, Copy, Download, Link2, DoorOpen, Eye, Globe, Pencil, Plus, RefreshCw, Share2, Sparkles, Trash2, Users, Wand2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BUNDLES, COMMITTEES, P5, findCommittee, findCountry, searchCountries } from "@/lib/dais/countries";
+import { BUNDLES, COMMITTEES, findCommittee, findCountry, searchCountries } from "@/lib/dais/countries";
 import { CommitteeIcon, Flag, Modal, Spinner, Toggle } from "../_components/ui";
 import { daisFetch, toast } from "../_lib/store";
 import { openConsole } from "./open";
@@ -167,7 +167,7 @@ export function CommitteesView({ d, post, load, onShowDelegates }: { d: Dash; po
         <div className="min-w-0 flex-1 text-sm">
           <b>Committee rooms.</b>{" "}
           <span className="text-[var(--d-muted)]">
-            {rooms.size ? `${rooms.size} of ${d.committees.length} committees have a live room. ` : "Make a live room for each committee: its countries, delegate names, Executive Board and veto come from here. "}
+            {rooms.size ? `${rooms.size} of ${d.committees.length} committees have a live room. ` : "Make a live room for each committee: its countries, delegate names and Executive Board come from here. "}
             Changed the allotment later? Update the rooms to match it (seats already active in a live session are kept).
           </span>
         </div>
@@ -298,7 +298,6 @@ export function CommitteesView({ d, post, load, onShowDelegates }: { d: Dash; po
                       {busy === `fill-${c.id}` ? <Spinner className="h-3 w-3" /> : <Sparkles size={12} />} Fill {members.length - given} countr{members.length - given === 1 ? "y" : "ies"}
                     </button>
                   )}
-                  {c.vetoPortfolios.length > 0 && <span className="ml-auto rounded-full bg-[var(--d-ink)] px-2 py-0.5 text-[9px] font-bold uppercase text-white">Veto · {c.vetoPortfolios.length}</span>}
                 </div>
               </div>
             );
@@ -325,7 +324,6 @@ function Box({ n, label, sub, warn, onClick, testid }: { n: number; label: strin
 
 // ─── Add / edit a committee ──────────────────────────────────────
 
-const P5KEYS = new Set(P5.map((x) => countryKey(x)));
 const canon = (x: string) => findCountry(x)?.name ?? x.trim();
 
 function CommitteeForm({ committee, members, post, onClose, onSaved }: { committee: Committee | null; members: number; post: Post; onClose: () => void; onSaved: () => Promise<void> }) {
@@ -336,12 +334,10 @@ function CommitteeForm({ committee, members, post, onClose, onSaved }: { committ
   const [list, setList] = useState<string[]>(committee?.portfolios ?? []);
   const [fixed, setFixed] = useState(!!committee?.portfolios.length);
   const [unique, setUnique] = useState(committee?.uniquePortfolios ?? true);
-  const [veto, setVeto] = useState(!!committee?.vetoPortfolios.length);
   const [q, setQ] = useState("");
   const [preset, setPreset] = useState("");
   const [busy, setBusy] = useState(false);
   const keys = new Set(list.map(countryKey));
-  const hasP5 = list.some((x) => P5KEYS.has(countryKey(x)));
   const matches = q.trim() ? searchCountries(q, new Set(list.map(canon)), 6) : [];
   const presetHits = preset.trim()
     ? COMMITTEES.filter((p) => [p.short, p.full, ...(p.aliases ?? [])].some((x) => x.toLowerCase().includes(preset.trim().toLowerCase()))).slice(0, 6)
@@ -359,7 +355,6 @@ function CommitteeForm({ committee, members, post, onClose, onSaved }: { committ
       setList(names);
       setFixed(true);
       setCapacity(names.length);
-      setVeto(p.short === "UNSC");
     }
   }
   function add(names: string[]) {
@@ -389,7 +384,7 @@ function CommitteeForm({ committee, members, post, onClose, onSaved }: { committ
           capacity,
           portfolios,
           uniquePortfolios: unique,
-          vetoPortfolios: veto ? portfolios.filter((x) => P5KEYS.has(countryKey(x))) : [],
+          vetoPortfolios: [], // SMJMUN does not use veto power
           defaultSpeakingTimeSec: committee?.defaultSpeakingTimeSec ?? 90,
           substantiveAbstain: committee?.substantiveAbstain ?? true,
         },
@@ -476,7 +471,6 @@ function CommitteeForm({ committee, members, post, onClose, onSaved }: { committ
                     {list.map((x) => (
                       <span key={x} className="flex items-center gap-1.5 rounded-full bg-[var(--d-paper)] py-0.5 pl-0.5 pr-1.5 text-xs font-semibold">
                         <Flag iso={findCountry(x)?.iso} name={x} size={18} />{x}
-                        {veto && P5KEYS.has(countryKey(x)) && <span className="rounded bg-[var(--d-ink)] px-1 text-[8px] font-bold text-white">VETO</span>}
                         <button type="button" onClick={() => setList(list.filter((y) => y !== x))} aria-label={`Remove ${x}`} className="text-[var(--d-muted)] hover:text-[var(--d-maroon)]"><X size={11} /></button>
                       </span>
                     ))}
@@ -487,12 +481,6 @@ function CommitteeForm({ committee, members, post, onClose, onSaved }: { committ
                 <span>{list.length} countr{list.length === 1 ? "y" : "ies"}{unique && list.length < capacity ? ` · fewer than the ${capacity} seats, so ${capacity - list.length} can't get a country` : ""}</span>
                 {list.length > 0 && <button type="button" onClick={() => setList([])} className="font-bold underline">Clear</button>}
               </div>
-              {hasP5 && (
-                <label className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-[var(--d-paper)] px-3 py-2.5 text-sm">
-                  <span><b>P5 hold a veto</b><span className="block text-[11px] text-[var(--d-muted)]">China, France, Russia, UK and US can block a substantive vote.</span></span>
-                  <Toggle on={veto} onChange={setVeto} label="P5 veto" />
-                </label>
-              )}
               {keys.size !== list.length && <p className="mt-2 flex items-center gap-1 text-[11px] text-[var(--d-maroon)]"><AlertTriangle size={11} /> The list has the same country twice.</p>}
             </>
           )}

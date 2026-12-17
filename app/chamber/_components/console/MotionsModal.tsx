@@ -3,11 +3,12 @@
 import { useRef, useState } from "react";
 import { ArrowRight, Check, GripVertical, Pencil, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CORE_MOTIONS, type Motion, type MotionType } from "@/lib/dais/types";
-import { fmtSec, motionLabel, motionNeeds, presentSeats, seatName, speakersFit } from "@/lib/dais/derive";
+import { CORE_MOTIONS, SMJ_MOTIONS, type Motion, type MotionType } from "@/lib/dais/types";
+import { fmtSec, motionLabel, motionNeeds, presentSeats, repeatMessage, repeatOf, seatName, speakersFit } from "@/lib/dais/derive";
 import { MAX_MOTIONS, uid } from "@/lib/dais/engine";
 import { Flag, MinSec, Modal, Presets, SeatSearch } from "../ui";
 import { useR } from "../ctx";
+import { toast } from "../../_lib/store";
 
 type Draft = { id: string; type: MotionType; topic: string; name: string; by: string | null; total: number; per: number; order: Motion["order"] };
 
@@ -55,7 +56,8 @@ function RaiseMotion({ initial, onClose, onDone }: { initial: Draft | null; onCl
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const present = presentSeats(state);
   const fit = speakersFit(d.total, d.per);
-  const tabs: MotionType[] = ["mod", "unmod", "tour", "cotw", "custom"].filter((x) => x === "custom" || st.enabled[x as "mod"]) as MotionType[];
+  const tabs: MotionType[] = ["mod", "unmod", "custom"].filter((x) => x === "custom" || st.enabled[x as "mod"]) as MotionType[];
+  const prior = repeatOf(state, { ...d, total: d.type === "tour" ? d.per * present.length : d.total });
 
   const submit = () => {
     const motion = { ...d, total: d.type === "tour" ? d.per * present.length : d.total };
@@ -165,10 +167,15 @@ function RaiseMotion({ initial, onClose, onDone }: { initial: Draft | null; onCl
       )}
       {d.type === "close" && <p className="rounded-xl bg-[var(--d-bg-2)] p-3 text-xs text-[var(--d-muted)]">If it passes, debate closes and the committee moves straight into voting on the next introduced {state.settings.docs.dr.one.toLowerCase()}.</p>}
 
-      <button onClick={submit} disabled={!valid || (!initial && state.motions.length >= MAX_MOTIONS)} className="d-btn d-btn-ink d-btn-lg mt-6 w-full">
+      {prior && (
+        <div className="mt-5 rounded-xl border border-[var(--d-maroon)]/40 bg-[var(--d-maroon-soft)] px-3 py-2.5 text-sm font-semibold text-[var(--d-maroon)]" role="alert" data-testid="repeat-motion">
+          {repeatMessage(state, prior)}
+        </div>
+      )}
+      <button onClick={submit} disabled={!valid || !!prior || (!initial && state.motions.length >= MAX_MOTIONS)} className="d-btn d-btn-ink d-btn-lg mt-6 w-full">
         {initial ? "Edit motion" : "Raise motion"} <ArrowRight size={15} />
       </button>
-      {!initial && state.motions.length >= MAX_MOTIONS && <p className="mt-2 text-center text-xs text-[var(--d-maroon)]">Up to {MAX_MOTIONS} motions can be on the floor at once.</p>}
+      {!initial && state.motions.length >= MAX_MOTIONS && <p className="mt-2 text-center text-xs text-[var(--d-maroon)]">Only {MAX_MOTIONS} motions can be on the floor at once. Vote on these first.</p>}
     </div>
   );
 }
@@ -220,8 +227,20 @@ function VoteMotions({ onClose, onRaise, onEdit }: { onClose: () => void; onRais
             <span>{needs.th === "two3" ? "2/3 majority" : "Simple majority"}</span>
             <b>Needs {needs.needed} of {needs.of}</b>
           </div>
+          {motions.length > 1 && <p className="mt-2 text-[11px] text-[var(--d-muted)]">If this passes, the other {motions.length - 1} motion{motions.length === 2 ? "" : "s"} on the floor fail automatically.</p>}
           <div className="mt-auto flex gap-2 pt-5">
-            <button onClick={() => { if (dispatch({ type: "motion.accept", id: m.id })) onClose(); }} className="d-btn d-btn-gold d-btn-lg flex-1"><Check size={15} /> Accept</button>
+            <button
+              onClick={() => {
+                const others = motions.length - 1;
+                if (dispatch({ type: "motion.accept", id: m.id })) {
+                  if (others > 0) toast(`${motionLabel(state, m)} passed. ${others === 1 ? "The other motion on the floor" : `The other ${others} motions on the floor`} failed automatically.`);
+                  onClose();
+                }
+              }}
+              className="d-btn d-btn-gold d-btn-lg flex-1"
+            >
+              <Check size={15} /> Accept
+            </button>
             <button onClick={() => dispatch({ type: "motion.reject", id: m.id })} className="d-btn d-btn-lg flex-1 bg-[var(--d-maroon-soft)] text-[var(--d-maroon)] hover:bg-[#f0d2cf]"><X size={15} /> Reject</button>
             <button onClick={() => onEdit({ id: m.id, type: m.type, topic: m.topic, name: m.name, by: m.by, total: m.total, per: m.per, order: m.order })} className="d-btn d-btn-ghost d-btn-lg">Edit</button>
           </div>
@@ -261,7 +280,7 @@ function VoteMotions({ onClose, onRaise, onEdit }: { onClose: () => void; onRais
           </div>
         </div>
       </div>
-      <p className="mt-3 text-[10px] text-[var(--d-muted)]">Most disruptive first: {state.settings.motions.order.map((k) => state.settings.motions.names[k]).join(" → ")}. Change the order in Settings → Motions.</p>
+      <p className="mt-3 text-[10px] text-[var(--d-muted)]">Most disruptive first: {state.settings.motions.order.filter((k) => (SMJ_MOTIONS as readonly string[]).includes(k)).map((k) => state.settings.motions.names[k]).join(" → ")}. Change the order in Settings → Motions.</p>
     </div>
   );
 }

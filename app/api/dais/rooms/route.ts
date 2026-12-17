@@ -5,7 +5,7 @@ import { forbidden, notFound, parseBody, route } from "@/lib/live-command/http";
 import { committeeIconFor, findCommittee, findCountry } from "@/lib/dais/countries";
 import { newRoomState } from "@/lib/dais/defaults";
 import { uid } from "@/lib/dais/engine";
-import { seatKey, wantedSeats } from "@/lib/dais/room-sync";
+import { wantedSeats } from "@/lib/dais/room-sync";
 import { newChairPassword, newRoomCode, requireOrganizer, roomsWhere, signToken } from "@/lib/dais/server";
 
 export const dynamic = "force-dynamic";
@@ -82,11 +82,7 @@ export const POST = route(async (request) => {
     state.chairs = c.staff.slice(0, 12).map((s) => ({ id: uid("c"), name: s.name || s.email.split("@")[0] }));
     state.gsl.sec = Math.min(600, Math.max(15, c.defaultSpeakingTimeSec || 90));
     state.settings.voting.abstain = c.substantiveAbstain;
-    if (c.vetoPortfolios.length) {
-      const set = new Set(c.vetoPortfolios.map(seatKey));
-      state.settings.voting.veto = "custom";
-      state.settings.voting.vetoCustom = state.seats.filter((x) => set.has(seatKey(x.name))).map((x) => x.id);
-    } else if (preset?.short === "UNSC") state.settings.voting.veto = "p5";
+    // SMJMUN does not use veto power (founder, Dec 2026).
   }
 
   for (let attempt = 0; attempt < 5; attempt++) {

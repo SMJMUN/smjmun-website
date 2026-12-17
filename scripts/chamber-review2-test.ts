@@ -100,5 +100,45 @@ ok(s.phase === "live" && s.day === 1, "going back to Day 1 does not re-run the r
 act({ type: "day.set", day: 2 });
 ok(s.phase === "live", "returning to Day 2 (already visited) does not re-run the roll call");
 
+// ── Step 2: motion rules ──
+const fresh = newRoomState();
+ok(fresh.settings.motions.enabled.cotw === false && fresh.settings.motions.enabled.tour === false, "new rooms: cotw and tour off");
+ok(fresh.settings.voting.veto === "off", "veto off by default");
+
+// Opening motion is logged once per day
+act({ type: "session.motion", by: sid("Japan") });
+act({ type: "session.motion", by: sid("India") });
+const opens = s.log.filter((x) => x.t === "motion" && x.id === "open-2");
+ok(opens.length === 1 && opens[0].t === "motion" && opens[0].by === sid("India") && opens[0].outcome === "passed", "opening motion logged once, raiser updated");
+expectFail({ type: "session.motion", by: sid("India") }, "delegate cannot record the opening motion", { kind: "delegate", member: "d1", seat: sid("India") });
+
+// Max 5 on the floor
+for (let i = 0; i < 5; i++)
+  act({ type: "motion.raise", motion: { id: `x${i}`, type: "custom", name: `Motion number ${i}`, by: sid("Bhutan"), total: 0 } });
+ok(s.motions.length === 5, "5 motions on the floor");
+expectFail({ type: "motion.raise", motion: { id: "x5", type: "custom", name: "Sixth", by: sid("Japan"), total: 0 } }, "6th motion blocked");
+
+// One passes → the rest fail
+act({ type: "motion.accept", id: "x2" });
+ok(s.motions.length === 0, "floor cleared after a pass");
+const outs = [0, 1, 3, 4].map((i) => s.log.find((x) => x.t === "motion" && x.id === `x${i}`));
+ok(outs.every((x) => x?.t === "motion" && x.outcome === "failed"), "the other 4 motions failed");
+act({ type: "caucus.end" });
+
+// Repeat motion: same text, any case/spacing, any day, any delegate
+let code = "";
+try {
+  apply(s, { type: "motion.raise", motion: { id: "r1", type: "custom", name: "  MOTION number 2 ", by: sid("Argentina"), total: 0 } }, { now, actor: chair });
+} catch (e) {
+  code = (e as EngineError).code ?? "";
+}
+ok(code === "REPEAT_MOTION", `repeat of a passed motion blocked (${code})`);
+expectFail({ type: "motion.raise", motion: { id: "r2", type: "custom", name: "motion number 0", by: sid("India"), total: 0 } }, "repeat of a failed motion blocked");
+expectFail({ type: "motion.raise", motion: { id: "r3", type: "unmod", by: sid("Japan"), total: 600 } }, "Day 1's lapsed unmod cannot be repeated on Day 2");
+act({ type: "motion.raise", motion: { id: "r4", type: "unmod", by: sid("Japan"), total: 300 } });
+ok(s.motions.some((m) => m.id === "r4"), "different duration is a different motion");
+act({ type: "motion.reject", id: "r4" });
+expectFail({ type: "motion.raise", motion: { id: "r5", type: "unmod", by: sid("India"), total: 300, per: 60 } }, "a leftover speaking time does not make an unmod different");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

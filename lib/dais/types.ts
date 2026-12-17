@@ -52,6 +52,8 @@ export interface SpeakerList {
 
 export type MotionType = "mod" | "unmod" | "tour" | "cotw" | "custom" | "suspend" | "close";
 export const CORE_MOTIONS = ["cotw", "tour", "unmod", "mod"] as const;
+/** Motion types SMJMUN uses (cotw and tour stay in the engine for old rooms). */
+export const SMJ_MOTIONS = ["unmod", "mod"] as const;
 export type CoreMotion = (typeof CORE_MOTIONS)[number];
 
 export interface Motion {

@@ -4,14 +4,14 @@ import { db } from "@/lib/db";
 import { committeeIconFor, findCommittee, findCountry } from "./countries";
 import { newRoomState } from "./defaults";
 import { uid } from "./engine";
-import { memberName, planRoomSeatSync, seatKey, wantedSeats } from "./room-sync";
+import { memberName, planRoomSeatSync, wantedSeats } from "./room-sync";
 import { applyActions, loadRoom, newChairPassword, newRoomCode } from "./server";
 import type { RoomState } from "./types";
 
 /**
  * Conference → Chamber rooms. One room per Live Command committee, filled from
  * the allotment: a seat per allotted country carrying the delegate's name and
- * school, the committee's chairs, agenda, speaking time and veto holders.
+ * school, the committee's chairs, agenda and speaking time.
  *
  * Running it again on a committee that already has a room UPDATES that room:
  * newly allotted countries are added, names/schools refreshed, and seats no
@@ -65,11 +65,7 @@ function buildState(c: CommitteeRow, event: string): RoomState {
   state.chairs = c.staff.slice(0, 12).map((s) => ({ id: uid("c"), name: (s.name || s.email.split("@")[0]).slice(0, 60) }));
   state.gsl.sec = Math.min(600, Math.max(15, c.defaultSpeakingTimeSec || 90));
   state.settings.voting.abstain = c.substantiveAbstain;
-  if (c.vetoPortfolios.length) {
-    const v = new Set(c.vetoPortfolios.map(seatKey));
-    state.settings.voting.veto = "custom";
-    state.settings.voting.vetoCustom = state.seats.filter((s) => v.has(seatKey(s.name))).map((s) => s.id);
-  } else if (preset?.short === "UNSC") state.settings.voting.veto = "p5";
+  // SMJMUN does not use veto power (founder, Dec 2026).
   return state;
 }
 

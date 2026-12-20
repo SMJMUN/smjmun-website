@@ -70,6 +70,21 @@ const ok = (c: unknown, l: string) => { if (!c) failed++; console.log(c ? "ok  "
     }, bytes.toString("base64"));
     ok(heard.secs > secs - 5 && heard.peak > 0.01, `file from Drive plays: ${heard.secs.toFixed(1)} s, sound level ${heard.peak.toFixed(2)}`);
     ok((await db.daisRecChunk.count({ where: { recordingId: rec.id } })) === 0, "nothing left waiting in the database");
+
+    const recs = (status: string) => db.daisRecording.count({ where: { roomId: id, status } });
+    await act({ type: "session.reopen" });
+    ok(await until(() => recs("recording"), 60000), "reopening the session starts a new recording");
+    await act({ type: "day.set", day: 2 }, { type: "att.all", v: "P" }, { type: "session.begin" });
+    ok(await until(async () => (await recs("saved")) === 2 && (await db.daisRecording.count({ where: { roomId: id, day: 2, status: "recording" } })), 90000), "a new day saves the file and starts another");
+    await p.waitForTimeout(9000);
+    await p.evaluate(() => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push("/chamber"));
+    await p.waitForURL(`${BASE}/chamber`);
+    await act({ type: "session.end" });
+    ok(await until(async () => (await recs("saved")) === 3, 90000), "saved even when the chair had left the console");
+    let puts = 0;
+    p.on("request", (r: { method: () => string; url: () => string }) => { if (r.method() === "PUT" && r.url().includes("/recording")) puts++; });
+    await p.waitForTimeout(12000);
+    ok(puts === 0, "the microphone stopped sending");
   } catch (e) {
     failed++; console.error("FAIL", (e as Error).message);
   } finally {

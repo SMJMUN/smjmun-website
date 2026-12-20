@@ -52,7 +52,7 @@ class Recorder {
 
   private async call(code: string, init: RequestInit, qs = "") {
     const r = await fetch(`/api/dais/r/${code}/recording${qs}`, { ...init, headers: { "x-dais-token": this.token, ...(init.headers as Record<string, string>) } });
-    const j = (await r.json().catch(() => ({}))) as { error?: string; id?: string; ok?: boolean };
+    const j = (await r.json().catch(() => ({}))) as { error?: string; id?: string; ok?: boolean; stop?: boolean };
     if (!r.ok) throw new Error(j.error ?? `Request failed (${r.status})`);
     return j;
   }
@@ -104,12 +104,13 @@ class Recorder {
     this.queue = this.queue.then(async () => {
       for (let i = 0; i < 5; i++) {
         try {
-          await this.call(code, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: blob }, `?id=${this.id}&seq=${seq}`);
+          const j = await this.call(code, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: blob }, `?id=${this.id}&seq=${seq}`);
           this.set({ sent: this.status.sent + 1, error: null });
+          if (j.stop) void this.stop(); // the session ended while no console was watching
           return;
         } catch (e) {
           this.set({ error: "Connection trouble, retrying…" });
-          if (/already ended/i.test((e as Error).message)) return;
+          if (/already ended/i.test((e as Error).message)) return void this.stop(); // never leave the microphone on
           await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
         }
       }
@@ -166,8 +167,8 @@ const RETRY_MS = 60_000;
 
 /**
  * Starts the recording by itself when the session begins (the browser asks for
- * the microphone), restarts it into the new folder when the day changes, and
- * saves it when the session ends. If it cannot start it tries again every
+ * the microphone) and saves it when the session ends. One that stops while the
+ * session goes on (a new day, the time limit) is followed by a new one. If it cannot start it tries again every
  * minute, unless the microphone was refused.
  */
 export function AutoRecord() {
@@ -181,15 +182,13 @@ export function AutoRecord() {
   const active = state.phase === "rollcall" || state.phase === "live";
   const mine = st.live && st.code === code;
 
-  async function begin(auto: boolean) {
+  async function begin() {
     try {
-      if (auto) {
-        const r = await fetch(`/api/dais/r/${code}/recording`, { headers: { "x-dais-token": seat.token } });
-        const j = (await r.json().catch(() => ({}))) as { enabled?: boolean; active?: boolean; error?: string };
-        if (!r.ok) throw new Error(j.error ?? "Could not check the recording.");
-        if (j.active) return; // another chair's laptop is already recording this room
-        if (!j.enabled) throw new Error("Google Drive is not connected.");
-      }
+      const r = await fetch(`/api/dais/r/${code}/recording`, { headers: { "x-dais-token": seat.token } });
+      const j = (await r.json().catch(() => ({}))) as { enabled?: boolean; active?: boolean; error?: string };
+      if (!r.ok) throw new Error(j.error ?? "Could not check the recording.");
+      if (j.active) return; // another chair's laptop is already recording this room
+      if (!j.enabled) throw new Error("Google Drive is not connected.");
       await recorder!.start(code, seat.token);
     } catch (e) {
       console.warn("session recording did not start:", (e as Error).message);
@@ -198,20 +197,24 @@ export function AutoRecord() {
   }
   useEffect(() => () => { if (retry.current) clearTimeout(retry.current); }, []);
 
+  // once a recording ran, or the session ended, the next start is a fresh one
+  useEffect(() => {
+    if (mine || !active) tried.current = -1;
+  }, [mine, active]);
+
   useEffect(() => {
     if (!isChair || !active || tried.current === attempt || st.live || st.saving) return;
     tried.current = attempt;
-    void begin(true);
+    void begin();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isChair, active, attempt, st.live, st.saving]);
 
-  // a new conference day gets its own file in its own Day folder
+  // a new conference day gets its own file in its own Day folder (the effect above starts it)
   useEffect(() => {
     if (day.current === state.day) return;
     day.current = state.day;
-    if (recorder?.status.live && recorder.status.code === code) void recorder.stop().then(() => begin(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.day]);
+    if (recorder?.status.live && recorder.status.code === code) void recorder.stop();
+  }, [state.day, code]);
 
   // the session is over: finish and save
   useEffect(() => {

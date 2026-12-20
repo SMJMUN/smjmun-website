@@ -102,6 +102,16 @@ const ok = (c: unknown, m: string) => { console.log(c ? "ok  " : "FAIL", m); if 
     await db.daisRecChunk.create({ data: { recordingId: stuck.id, seq: 0, bytes: Buffer.from("half") } });
     await sweepStale();
     ok((await db.daisRecording.findUniqueOrThrow({ where: { id: stuck.id } })).status === "saved", "a save the server never finished is picked up");
+    // the session ended but the recording did not
+    const over = await db.daisRecording.create({ data: { roomId: file.id, day: 2, mime: "audio/webm" } });
+    await db.daisRecChunk.create({ data: { recordingId: over.id, seq: 0, bytes: Buffer.from("end") } });
+    const isSaved = async () => (await db.daisRecording.findUniqueOrThrow({ where: { id: over.id } })).status === "saved";
+    await db.daisRoom.update({ where: { id: file.id }, data: { phase: "ended" } });
+    await sweepStale();
+    ok(!(await isSaved()), "a session that just ended gets time for its last piece");
+    await db.$executeRaw`UPDATE "DaisRoom" SET "updatedAt" = now() - interval '1 minute' WHERE id = ${file.id}`;
+    await sweepStale();
+    ok(await isSaved(), "then its recording is closed and saved");
     ok(statSync(dir).isDirectory(), "mock folder intact");
   } finally {
     await db.daisRoom.delete({ where: { id: file.id } });

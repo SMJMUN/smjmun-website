@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { badRequest, route } from "@/lib/live-command/http";
 import { chairRoom } from "@/lib/dais/chair-auth";
 import { driveEnabled } from "@/lib/dais/drive";
-import { savePapers, finalizeRecording, flushRecording, maxRecordingMs, sweepNowAndThen, syncRoomRec } from "@/lib/dais/drive-save";
+import { savePapers, endedRoom, finalizeRecording, flushRecording, maxRecordingMs, sweepNowAndThen, syncRoomRec } from "@/lib/dais/drive-save";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -26,6 +26,7 @@ export const POST = route<Ctx>(async (request, ctx) => {
   if (!driveEnabled()) throw badRequest("Google Drive is not connected yet, so recordings cannot be saved. Ask the site admin to set it up.");
   const body = (await request.json().catch(() => ({}))) as { action?: string; mime?: string; id?: string };
   if (body.action === "start") {
+    if (room.state.phase === "ended") throw badRequest("This session has ended.");
     const mime = String(body.mime ?? "").split(";")[0].trim().toLowerCase();
     if (!/^audio\/(webm|ogg|mp4|aac)$/.test(mime)) throw badRequest("Send audio (WebM, Ogg or MP4).");
     const rec = await db.daisRecording.create({ data: { roomId: room.id, day: room.state.day, mime } });
@@ -62,6 +63,13 @@ export const PUT = route<Ctx>(async (request, ctx) => {
   if (bytes.length > MAX_CHUNK) throw badRequest("Chunk too large.");
   await db.daisRecChunk.upsert({ where: { recordingId_seq: { recordingId: rec.id, seq } }, create: { recordingId: rec.id, seq, bytes }, update: { bytes } });
   await db.daisRecording.update({ where: { id: rec.id }, data: { lastChunkAt: new Date() } });
+  if (room.state.phase === "ended") {
+    // The console did not stop by itself (another page was opened, say). Ask it to, so its last
+    // piece still arrives; if it keeps sending past the grace period, close the recording here.
+    const overdue = await db.daisRoom.count({ where: { id: room.id, ...endedRoom() } });
+    if (overdue) after(() => finalizeRecording(rec.id));
+    return { ok: true, stop: true };
+  }
   after(() => flushRecording(rec.id));
   return { ok: true };
 });

@@ -129,6 +129,9 @@ export async function finalizeRecording(id: string): Promise<{ ok: boolean; erro
   }
 }
 
+/** A room whose session ended long enough ago that its console had time to send the last piece. */
+export const endedRoom = () => ({ phase: "ended", updatedAt: { lt: new Date(Date.now() - 30_000) } });
+
 const RETRY_MS = 10 * 60_000;
 const RETRY_FOR_MS = 7 * 24 * 3600_000; // Drive keeps an unfinished upload for a week
 /** A failed recording that still has audio to send. */
@@ -136,7 +139,7 @@ export const RETRYABLE = { status: "failed", OR: [{ driveSent: { gt: 0 } }, { ch
 
 /**
  * Save what nobody finished: the laptop vanished (closed lid, lost Wi-Fi), the
- * server stopped halfway, or Drive refused earlier (tried again every 10 minutes).
+ * session ended but the recording did not, the server stopped halfway, or Drive refused earlier (tried again every 10 minutes).
  * `lastChunkAt` doubles as "last tried" once a recording is no longer running.
  */
 export async function sweepStale(max = 2) {
@@ -145,7 +148,7 @@ export async function sweepStale(max = 2) {
   await db.daisRecording.updateMany({ where: { status: "saving", lastChunkAt: before(STALE_MS) }, data: { status: "failed", error: "The save was interrupted." } });
   const stale = await db.daisRecording.findMany({
     where: { OR: [
-      { status: "recording", OR: [{ lastChunkAt: before(STALE_MS) }, { startedAt: before(maxRecordingMs() + 2 * 60_000) }] },
+      { status: "recording", OR: [{ lastChunkAt: before(STALE_MS) }, { startedAt: before(maxRecordingMs() + 2 * 60_000) }, { room: endedRoom() }] },
       { AND: [RETRYABLE, { lastChunkAt: before(RETRY_MS), startedAt: { gt: new Date(now - RETRY_FOR_MS) } }] },
     ] },
     orderBy: { lastChunkAt: "asc" }, select: { id: true }, take: max,

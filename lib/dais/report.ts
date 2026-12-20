@@ -392,6 +392,7 @@ export function liveSummary(s: RoomState, now: number) {
     amendsPending: s.amends.filter((a) => a.status === "pending" || a.status === "voting").length,
     awards: s.awards.status,
     announce: s.announce,
+    rec: s.rec.on,
     mic: { on: s.mic.on, by: s.mic.by, at: s.mic.at, req: !!s.mic.req },
     vote: s.vote ? { title: s.vote.title, cast: Object.keys(s.vote.ballots).length, of: s.vote.seq.length, phase: s.vote.phase } : null,
     // draft resolutions the Secretariat General is told about (approved / debate started)

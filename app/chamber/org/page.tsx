@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Building2, LayoutGrid, LogOut, Wand2 } from "lucide-react";
+import { Activity, Building2, Disc, LayoutGrid, LogOut, Wand2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Brand } from "../_components/Brand";
 import { PageLoader, Spinner } from "../_components/ui";
@@ -10,13 +10,15 @@ import { Overview } from "./Overview";
 import { DrAlerts } from "./DrAlerts";
 import { Committees, type OrgRoom } from "./Committees";
 import { SetupWizard } from "./Setup";
+import { Recordings } from "./Recordings";
 import { ConferenceTab, getConferenceId, setConferenceId } from "./Conference";
 
-type Tab = "conference" | "live" | "committees" | "setup";
+type Tab = "conference" | "live" | "committees" | "recordings" | "setup";
 const TABS: { k: Tab; label: string; icon: typeof Activity }[] = [
   { k: "conference", label: "Conference", icon: Building2 },
   { k: "live", label: "Live floor", icon: Activity },
   { k: "committees", label: "Committees", icon: LayoutGrid },
+  { k: "recordings", label: "Recordings", icon: Disc },
   { k: "setup", label: "Set up", icon: Wand2 },
 ];
 
@@ -142,6 +144,7 @@ export default function OrganizerPage() {
         {state === "ok" && <DrAlerts />}
         {state === "ok" && tab === "live" && <Overview onSetup={() => setTab("setup")} />}
         {state === "ok" && tab === "committees" && <Committees rooms={rooms} reload={load} onSetup={() => setTab("setup")} />}
+        {state === "ok" && tab === "recordings" && <Recordings />}
         {state === "ok" && tab === "setup" && (
           <SetupWizard
             onCreatedConference={(id, title) => selectConference(id, title)}

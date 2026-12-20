@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import type { RoomRow } from "./server";
-import { DRIVE_BLOCK, cleanName, driveEnabled, ensurePath, sendRange, startResumable, uploadFile, type Uploaded } from "./drive";
+import { DRIVE_BLOCK, cleanName, driveEnabled, ensurePath, sendRange, startResumable, uploadFile, uploadStatus, type Uploaded } from "./drive";
 
 /** smjmun / <conference> / <committee> / Day N  (names are read at save time). */
 export async function folderPartsFor(room: Pick<RoomRow, "conferenceId" | "state">, day: number, ...extra: string[]) {
@@ -32,6 +32,19 @@ async function takeLock(id: string, wait = false) {
 }
 const unlock = (id: string) => db.daisRecording.update({ where: { id }, data: { busyAt: null } }).catch(() => {});
 
+/**
+ * Mirror "this room is being recorded" into the room's state, so every device
+ * in the room (delegates included) shows it. Bumping `version` makes a
+ * concurrent action re-apply on top, exactly like any other change.
+ */
+export async function syncRoomRec(roomId: string) {
+  const on = (await db.daisRecording.count({ where: { roomId, status: "recording" } })) > 0;
+  const rec = JSON.stringify({ on, at: Date.now() });
+  await db.$executeRaw`
+    UPDATE "DaisRoom" SET state = jsonb_set(state::jsonb, '{rec}', ${rec}::jsonb), version = version + 1
+    WHERE id = ${roomId} AND COALESCE(state->'rec'->>'on', 'false') <> ${String(on)}`;
+}
+
 function recName(rec: { startedAt: Date; day: number; mime: string }, committee: string) {
   const when = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short", hour12: false }).format(rec.startedAt).replace(/:/g, "-");
   return `Recording - ${cleanName(committee || "Committee")} - Day ${rec.day} - ${when}.${extOf(rec.mime)}`;
@@ -39,7 +52,7 @@ function recName(rec: { startedAt: Date; day: number; mime: string }, committee:
 
 /**
  * While a recording runs, push what has piled up to Drive in 256 KB blocks, so
- * the file grows there and little is lost if the laptop dies. Called after each chunk.
+ * little is left to send at the end. Called after each chunk.
  */
 export async function flushRecording(id: string) {
   if (!(await takeLock(id))) return;
@@ -57,13 +70,17 @@ export async function flushRecording(id: string) {
       session = await startResumable(folder, recName(rec, room.state.committee.short), rec.mime.split(";")[0]);
       await db.daisRecording.update({ where: { id }, data: { driveSession: session } });
     }
-    await sendRange(session, buf.subarray(0, n), rec.driveSent, null);
+    const has = (rec.driveSession ? await uploadStatus(session) : { received: 0 }).received - rec.driveSent;
+    if (has < 0) throw new Error("Drive is missing part of this recording.");
+    const sent = has < n ? await sendRange(session, buf.subarray(has, n), rec.driveSent + has, null) : { received: rec.driveSent + has };
+    const took = sent.received - rec.driveSent; // Drive may keep less than we sent
+    if (took <= 0 || took > buf.length) throw new Error("Drive did not accept the recording piece.");
     const last = chunks[chunks.length - 1].seq;
-    const rest = buf.subarray(n);
+    const rest = buf.subarray(took);
     await db.$transaction([
       db.daisRecChunk.deleteMany({ where: { recordingId: id, seq: { lte: last } } }),
       ...(rest.length ? [db.daisRecChunk.create({ data: { recordingId: id, seq: last, bytes: rest } })] : []),
-      db.daisRecording.update({ where: { id }, data: { driveSent: { increment: n }, flushedSeq: last, error: null } }),
+      db.daisRecording.update({ where: { id }, data: { driveSent: { increment: took }, flushedSeq: last, error: null } }),
     ]);
   } catch (e) {
     await db.daisRecording.update({ where: { id }, data: { error: (e as Error).message.slice(0, 300) } }).catch(() => {});
@@ -74,7 +91,7 @@ export async function flushRecording(id: string) {
 
 /** Finish a recording: send what is left and mark it saved. Chunks are kept until it works. */
 export async function finalizeRecording(id: string): Promise<{ ok: boolean; error?: string }> {
-  const got = await db.daisRecording.updateMany({ where: { id, status: { in: ["recording", "failed"] } }, data: { status: "saving", error: null } });
+  const got = await db.daisRecording.updateMany({ where: { id, status: { in: ["recording", "failed"] } }, data: { status: "saving", error: null, lastChunkAt: new Date() } });
   if (!got.count) return { ok: true };
   const locked = await takeLock(id, true);
   try {
@@ -88,8 +105,12 @@ export async function finalizeRecording(id: string): Promise<{ ok: boolean; erro
     const bytes = Buffer.concat(chunks.map((c) => Buffer.from(c.bytes)));
     const room = { ...rec.room, state: rec.room.state as unknown as RoomRow["state"] };
     let up: Uploaded | null;
-    if (rec.driveSession) up = await sendRange(rec.driveSession, bytes, rec.driveSent, rec.driveSent + bytes.length);
-    else {
+    if (rec.driveSession) {
+      const st = await uploadStatus(rec.driveSession);
+      const has = st.received - rec.driveSent;
+      if (has < 0) throw new Error("Drive is missing part of this recording.");
+      up = st.file ?? (await sendRange(rec.driveSession, bytes.subarray(has), rec.driveSent + has, rec.driveSent + bytes.length)).file;
+    } else {
       const folder = await ensurePath(await folderPartsFor(room, rec.day));
       up = await uploadFile(folder, recName(rec, room.state.committee.short), rec.mime.split(";")[0], bytes);
     }
@@ -99,21 +120,45 @@ export async function finalizeRecording(id: string): Promise<{ ok: boolean; erro
     return { ok: true };
   } catch (e) {
     const error = (e as Error).message.slice(0, 300);
-    await db.daisRecording.update({ where: { id }, data: { status: "failed", error } }).catch(() => {});
+    await db.daisRecording.update({ where: { id }, data: { status: "failed", error, lastChunkAt: new Date() } }).catch(() => {});
     return { ok: false, error };
   } finally {
     if (locked) await unlock(id);
+    const r = await db.daisRecording.findUnique({ where: { id }, select: { roomId: true } }).catch(() => null);
+    if (r) await syncRoomRec(r.roomId).catch(() => {});
   }
 }
 
-/** Recordings whose laptop vanished (closed lid, lost Wi-Fi): save what we have. */
+const RETRY_MS = 10 * 60_000;
+const RETRY_FOR_MS = 7 * 24 * 3600_000; // Drive keeps an unfinished upload for a week
+/** A failed recording that still has audio to send. */
+export const RETRYABLE = { status: "failed", OR: [{ driveSent: { gt: 0 } }, { chunks: { some: {} } }] };
+
+/**
+ * Save what nobody finished: the laptop vanished (closed lid, lost Wi-Fi), the
+ * server stopped halfway, or Drive refused earlier (tried again every 10 minutes).
+ * `lastChunkAt` doubles as "last tried" once a recording is no longer running.
+ */
 export async function sweepStale(max = 2) {
   if (!driveEnabled()) return;
+  const now = Date.now(), before = (ms: number) => ({ lt: new Date(now - ms) });
+  await db.daisRecording.updateMany({ where: { status: "saving", lastChunkAt: before(STALE_MS) }, data: { status: "failed", error: "The save was interrupted." } });
   const stale = await db.daisRecording.findMany({
-    where: { status: "recording", OR: [{ lastChunkAt: { lt: new Date(Date.now() - STALE_MS) } }, { startedAt: { lt: new Date(Date.now() - maxRecordingMs() - 2 * 60_000) } }] },
-    select: { id: true }, take: max,
+    where: { OR: [
+      { status: "recording", OR: [{ lastChunkAt: before(STALE_MS) }, { startedAt: before(maxRecordingMs() + 2 * 60_000) }] },
+      { AND: [RETRYABLE, { lastChunkAt: before(RETRY_MS), startedAt: { gt: new Date(now - RETRY_FOR_MS) } }] },
+    ] },
+    orderBy: { lastChunkAt: "asc" }, select: { id: true }, take: max,
   });
   for (const s of stale) await finalizeRecording(s.id);
+}
+
+let lastSweep = 0;
+/** sweepStale at most once a minute per server. Called from the screens' polling, so any open Chamber page gets recordings saved. */
+export async function sweepNowAndThen() {
+  if (Date.now() - lastSweep < 60_000) return;
+  lastSweep = Date.now();
+  await sweepStale().catch((e) => console.error("recording sweep:", (e as Error).message));
 }
 
 /**

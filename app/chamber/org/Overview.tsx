@@ -32,6 +32,7 @@ interface LiveRoom {
     amendsPending: number;
     awards: Awards["status"];
     announce: Announcement | null;
+    rec: boolean;
     mic: { on: boolean; by: string; at: number; req: boolean };
     vote: { title: string; cast: number; of: number; phase: string } | null;
     lastAt: number;
@@ -199,6 +200,8 @@ function LiveCard({ r, now, onReview }: { r: LiveRoom; now: number; onReview: ()
             <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-bold uppercase", PHASE[l.phase]?.[1])}>{PHASE[l.phase]?.[0] ?? l.phase}</span>
             <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5 text-[9px] font-bold uppercase">Day {l.day}</span>
             {l.mic.on && <span className="d-onair !py-0.5 !text-[8px]">On air</span>}
+            {l.rec && <span className="d-onair !py-0.5 !text-[8px]">Rec</span>}
+            {l.phase === "live" && !l.rec && <span className="rounded-full bg-[var(--d-gold-soft)] px-2 py-0.5 text-[9px] font-bold uppercase text-[var(--d-gold-2)]" data-testid="not-recording" title="Google Drive is not connected, or the Executive Board's laptop refused the microphone">Not recording</span>}
           </div>
           <div className="truncate text-xs text-[var(--d-muted)]">{r.committee.topic || "No agenda set"}</div>
           <div className="truncate text-[10px] text-[var(--d-muted)]">{r.chairs.join(", ") || "No Executive Board"} · {r.code}</div>

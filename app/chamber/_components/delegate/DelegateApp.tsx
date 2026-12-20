@@ -18,6 +18,7 @@ import { BallotButtons } from "../console/VoteView";
 import { AmendmentsView } from "../console/Amendments";
 import { AnnounceBanner } from "../Announce";
 import { OnAirBadge } from "../console/RoomMic";
+import { RecBadge, RecNotice } from "../console/RoomRecorder";
 import { CensuredScreen, DelegateRights } from "../console/Discipline";
 import { DelegatePres } from "../console/NewMotions";
 
@@ -67,6 +68,7 @@ export function DelegateApp() {
           <div className="truncate text-[10px] text-[var(--d-side-muted)]">{state.committee.topic}</div>
         </div>
         <OnAirBadge className="!px-2 !text-[9px]" />
+        <RecBadge className="!px-2 !text-[9px]" />
         {me ? (
           <div className="flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-1 pr-2.5">
             <Flag iso={me.iso} name={me.name} size={22} />
@@ -78,6 +80,7 @@ export function DelegateApp() {
         <button aria-label="Leave" onClick={leave} className="rounded-lg p-1.5 text-[var(--d-side-muted)] hover:text-white"><LogOut size={15} /></button>
       </header>
       <AnnounceBanner />
+      <RecNotice />
       <main className="d-scroll min-h-0 flex-1 overflow-y-auto">
         {censure ? <div className="p-5"><CensuredScreen c={censure} /><DelegateRights /></div> : mustVote ? <DeviceVote /> : tab === "floor" ? <Floor /> : tab === "status" ? <MyStatus /> : tab === "docs" ? <Docs /> : <div className="h-full bg-[var(--d-paper)]"><ChatBody embedded unreadApi={unread} /></div>}
       </main>

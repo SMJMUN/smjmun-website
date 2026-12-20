@@ -141,6 +141,7 @@ export function newRoomState(): RoomState {
     awards: newAwards(),
     announce: null,
     mic: { on: false, by: "", at: 0, req: null },
+    rec: { on: false, at: 0 },
     event: "",
     counter: 0,
   };
@@ -180,6 +181,7 @@ export function migrate(s: RoomState): RoomState {
   s.everPresent ??= [];
   s.day ??= 1;
   s.mic ??= { on: false, by: "", at: 0, req: null };
+  s.rec ??= { on: false, at: 0 };
   s.event ??= "";
   s.amends ??= [];
   s.appeals ??= [];

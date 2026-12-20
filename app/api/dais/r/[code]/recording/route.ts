@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { badRequest, route } from "@/lib/live-command/http";
 import { chairRoom } from "@/lib/dais/chair-auth";
 import { driveEnabled } from "@/lib/dais/drive";
-import { savePapers, finalizeRecording, flushRecording, maxRecordingMs, sweepStale } from "@/lib/dais/drive-save";
+import { savePapers, finalizeRecording, flushRecording, maxRecordingMs, sweepNowAndThen, syncRoomRec } from "@/lib/dais/drive-save";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -29,7 +29,8 @@ export const POST = route<Ctx>(async (request, ctx) => {
     const mime = String(body.mime ?? "").split(";")[0].trim().toLowerCase();
     if (!/^audio\/(webm|ogg|mp4|aac)$/.test(mime)) throw badRequest("Send audio (WebM, Ogg or MP4).");
     const rec = await db.daisRecording.create({ data: { roomId: room.id, day: room.state.day, mime } });
-    await sweepStale(1);
+    await syncRoomRec(room.id);
+    after(sweepNowAndThen);
     return { id: rec.id, maxSecs: Math.floor(maxRecordingMs() / 1000) };
   }
   if (body.action === "stop") {
@@ -54,7 +55,7 @@ export const PUT = route<Ctx>(async (request, ctx) => {
     await finalizeRecording(rec.id);
     throw badRequest("This recording reached its time limit and has already ended.");
   }
-  await sweepStale(1);
+  after(sweepNowAndThen);
   if (seq <= rec.flushedSeq) return { ok: true }; // a retry of a piece already in Drive
   const bytes = Buffer.from(await request.arrayBuffer());
   if (!bytes.length) throw badRequest("Empty chunk.");

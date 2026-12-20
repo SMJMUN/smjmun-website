@@ -485,6 +485,8 @@ export interface RoomState {
   awards: Awards;
   announce: Announcement | null;
   mic: RoomMic;
+  /** the session is being recorded to Drive; written by the server (syncRoomRec), never by an action */
+  rec: { on: boolean; at: number };
   /** conference / event the committee belongs to (organizer grouping) */
   event: string;
   /** last speech id per speaker mode, used to show "+time" etc. */

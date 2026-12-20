@@ -1,10 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { db } from "@/lib/db";
 import { route } from "@/lib/live-command/http";
 import { canSee, type ChatMsg } from "@/lib/dais/chat";
+import { sweepNowAndThen } from "@/lib/dais/drive-save";
 import { assertMemberActive, loadRoom, roomVersion, tokenFrom, touchPresence, verifyToken, viewFor } from "@/lib/dais/server";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 type Ctx = { params: Promise<{ code: string }> };
 
 /**
@@ -20,6 +22,7 @@ export const GET = route<Ctx>(async (request, ctx) => {
   const head = await roomVersion(code);
   const p = verifyToken(tokenFrom(request), head.id);
   void touchPresence(p.m);
+  after(sweepNowAndThen);
 
   const needState = since !== head.version;
   const [room, rows] = await Promise.all([

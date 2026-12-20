@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from "fs";
 import path from "path";
 import { db } from "../lib/db";
 import { newRoomState } from "../lib/dais/defaults";
-import { finalizeRecording, flushRecording, savePapers, sweepStale } from "../lib/dais/drive-save";
+import { finalizeRecording, flushRecording, savePapers, sweepStale, syncRoomRec } from "../lib/dais/drive-save";
 import type { RoomRow } from "../lib/dais/server";
 const loadRoom = async (code: string) => ({ ...(await db.daisRoom.findUniqueOrThrow({ where: { code } })) } as unknown as RoomRow);
 
@@ -66,6 +66,43 @@ const ok = (c: unknown, m: string) => { console.log(c ? "ok  " : "FAIL", m); if 
     ok(fin.ok, "final piece ok " + (fin.error ?? ""));
     ok(partial && Buffer.compare(readFileSync(path.join(dayDir, partial.n)), Buffer.concat(parts)) === 0, "finished file equals everything recorded, in order");
     ok((await db.daisRecChunk.count({ where: { recordingId: live.id } })) === 0, "nothing left waiting");
+
+    // a lost reply: Drive already has the last piece we think is unsent
+    const { appendFileSync, statSync } = await import("fs");
+    const lost = await db.daisRecording.create({ data: { roomId: file.id, day: 3, mime: "audio/webm" } });
+    const big = randomBytes(1_100_000), tail = randomBytes(40_000);
+    await db.daisRecChunk.create({ data: { recordingId: lost.id, seq: 0, bytes: big } });
+    await flushRecording(lost.id);
+    const l1 = await db.daisRecording.findUniqueOrThrow({ where: { id: lost.id } });
+    await db.daisRecChunk.create({ data: { recordingId: lost.id, seq: 1, bytes: tail } });
+    appendFileSync(l1.driveSession!, big.subarray(l1.driveSent));
+    ok((await finalizeRecording(lost.id)).ok && Buffer.compare(readFileSync(l1.driveSession!), Buffer.concat([big, tail])) === 0, "bytes Drive already had are not sent twice");
+
+    // everyone in the room sees that it is recorded
+    const flag = async () => (await loadRoom("DRVTST")).state.rec?.on ?? false;
+    const v0 = (await loadRoom("DRVTST")).version;
+    const shown = await db.daisRecording.create({ data: { roomId: file.id, day: 2, mime: "audio/webm" } });
+    await syncRoomRec(file.id);
+    ok((await flag()) && (await loadRoom("DRVTST")).version === v0 + 1, "room shows REC while recording");
+    await syncRoomRec(file.id);
+    ok((await loadRoom("DRVTST")).version === v0 + 1, "no needless room update");
+    // Drive refuses: the session file is gone
+    await db.daisRecChunk.create({ data: { recordingId: shown.id, seq: 0, bytes: Buffer.from("keep me") } });
+    await db.daisRecording.update({ where: { id: shown.id }, data: { driveSession: path.join(dir, "missing", "x") } });
+    const bad = await finalizeRecording(shown.id);
+    ok(!bad.ok && (await db.daisRecChunk.count({ where: { recordingId: shown.id } })) === 1, "a refused save is reported and keeps the audio");
+    ok(!(await flag()), "REC goes off when the recording ends");
+    await db.daisRecording.update({ where: { id: shown.id }, data: { driveSession: null } });
+    await sweepStale();
+    ok((await db.daisRecording.findUniqueOrThrow({ where: { id: shown.id } })).status === "failed", "not retried straight away");
+    await db.daisRecording.update({ where: { id: shown.id }, data: { lastChunkAt: new Date(Date.now() - 11 * 60_000) } });
+    await sweepStale();
+    ok((await db.daisRecording.findUniqueOrThrow({ where: { id: shown.id } })).status === "saved", "retried by itself after 10 minutes");
+    const stuck = await db.daisRecording.create({ data: { roomId: file.id, day: 2, mime: "audio/webm", status: "saving", lastChunkAt: new Date(Date.now() - 11 * 60_000) } });
+    await db.daisRecChunk.create({ data: { recordingId: stuck.id, seq: 0, bytes: Buffer.from("half") } });
+    await sweepStale();
+    ok((await db.daisRecording.findUniqueOrThrow({ where: { id: stuck.id } })).status === "saved", "a save the server never finished is picked up");
+    ok(statSync(dir).isDirectory(), "mock folder intact");
   } finally {
     await db.daisRoom.delete({ where: { id: file.id } });
     await db.lcConference.delete({ where: { id: conf.id } });

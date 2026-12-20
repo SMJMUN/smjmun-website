@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { MicOff } from "lucide-react";
+import { Disc } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useR } from "../ctx";
-import { toast } from "../../_lib/store";
 
 /**
  * Full-session recording, saved to Google Drive.
@@ -13,8 +13,10 @@ import { toast } from "../../_lib/store";
  * smjmun / <conference> / <committee> / Day N when the recording stops
  * (or, if the laptop disappears, a few minutes later).
  *
- * It is never hidden: the console shows a red REC badge and says so in the
- * dialog.
+ * While it runs, delegates' and advisors' devices show a red REC badge
+ * (state.rec, written by the server) and a notice. The chair's console shows
+ * nothing (the owner's choice); the Secretariat General's desk shows whether each
+ * live room is recording and whether each file reached Drive.
  */
 
 const SLICE_MS = 8000;
@@ -75,10 +77,7 @@ class Recorder {
     this.t0 = Date.now();
     this.set({ code, live: true, sent: 0, secs: 0, error: null, saving: false, saved: null });
     // Forgotten recordings close themselves and are saved to Drive.
-    this.cap = setTimeout(() => {
-      toast(`Recording reached the ${Math.round(this.maxSecs / 3600)}-hour limit and was saved to Drive. Start a new one if the session continues.`, "error");
-      void this.stop();
-    }, this.maxSecs * 1000);
+    this.cap = setTimeout(() => void this.stop(), this.maxSecs * 1000);
     this.clock = setInterval(() => this.set({ secs: Math.floor((Date.now() - this.t0) / 1000) }), 1000);
     try {
       this.ctx = new AudioContext();
@@ -138,10 +137,11 @@ class Recorder {
     try {
       await this.queue;
       const j = await this.call(code, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "stop", id: this.id }) });
-      void j;
+      if (!j.ok) throw new Error(j.error ?? "Drive did not confirm the file.");
       this.set({ saving: false, saved: "Saved to Google Drive", error: null });
     } catch (e) {
-      this.set({ saving: false, error: `${(e as Error).message} — the recording is kept; stop again from a new session to retry.` });
+      // kept on the server and retried there; the desk's Recordings list shows it
+      this.set({ saving: false, error: (e as Error).message });
     }
   }
 }
@@ -162,47 +162,48 @@ export function RecSync() {
   return null;
 }
 
+const RETRY_MS = 60_000;
+
 /**
  * Starts the recording by itself when the session begins (the browser asks for
  * the microphone), restarts it into the new folder when the day changes, and
- * saves it when the session ends. It runs in the background; only when the
- * mic is not on does a small "Mic off" chip appear in the header.
+ * saves it when the session ends. If it cannot start it tries again every
+ * minute, unless the microphone was refused.
  */
 export function AutoRecord() {
   const { code, seat, state, actor } = useR();
   const st = useRecStatus();
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const tried = useRef(false);
+  const [attempt, setAttempt] = useState(0);
+  const tried = useRef(-1);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
   const day = useRef(state.day);
   const isChair = actor.kind === "chair";
   const active = state.phase === "rollcall" || state.phase === "live";
   const mine = st.live && st.code === code;
 
   async function begin(auto: boolean) {
-    setBusy(true);
     try {
       if (auto) {
         const r = await fetch(`/api/dais/r/${code}/recording`, { headers: { "x-dais-token": seat.token } });
         const j = (await r.json().catch(() => ({}))) as { enabled?: boolean; active?: boolean; error?: string };
         if (!r.ok) throw new Error(j.error ?? "Could not check the recording.");
         if (j.active) return; // another chair's laptop is already recording this room
-        if (!j.enabled) return; // Drive is not set up yet: nothing to record into, and nothing to nag about
+        if (!j.enabled) throw new Error("Google Drive is not connected.");
       }
       await recorder!.start(code, seat.token);
-      setProblem(null);
-      if (auto) toast("This session is being recorded to Google Drive.", "ok");
     } catch (e) {
-      setProblem((e as Error).name === "NotAllowedError" ? "The microphone is blocked, so this session is not being recorded. Allow it in the browser’s address bar." : (e as Error).message);
-    } finally { setBusy(false); }
+      console.warn("session recording did not start:", (e as Error).message);
+      if ((e as Error).name !== "NotAllowedError") retry.current = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
+    }
   }
+  useEffect(() => () => { if (retry.current) clearTimeout(retry.current); }, []);
 
   useEffect(() => {
-    if (!isChair || !active || tried.current || st.live || st.saving) return;
-    tried.current = true;
+    if (!isChair || !active || tried.current === attempt || st.live || st.saving) return;
+    tried.current = attempt;
     void begin(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isChair, active, st.live, st.saving]);
+  }, [isChair, active, attempt, st.live, st.saving]);
 
   // a new conference day gets its own file in its own Day folder
   useEffect(() => {
@@ -217,18 +218,34 @@ export function AutoRecord() {
     if (state.phase === "ended" && mine) void recorder!.stop();
   }, [state.phase, mine]);
 
-  if (!isChair || !active || mine || st.saving || !problem) return null;
+  return null;
+}
+
+/** Red REC badge for delegates' and advisors' devices. */
+export function RecBadge({ className }: { className?: string }) {
+  const { state } = useR();
+  if (!state.rec.on) return null;
+  return <span className={cn("d-onair", className)} title="This session’s audio is being recorded for the SMJMUN Secretariat" data-testid="rec-badge">Rec</span>;
+}
+
+/** Tells delegates and advisors, once per device and room, that the session is recorded. */
+export function RecNotice() {
+  const { state, code } = useR();
+  const key = `smj-dais:rec-seen:${code}`;
+  const [seen, setSeen] = useState(() => {
+    try { return !!localStorage.getItem(key); } catch { return false; }
+  });
+  if (!state.rec.on || seen) return null;
   return (
-    <button
-      type="button"
-      className="d-tool d-tool-sm !bg-[var(--d-maroon)] !text-white"
-      disabled={busy}
-      onClick={() => void begin(false)}
-      title={`${problem} Click to start recording.`}
-      data-testid="rec-problem"
-    >
-      <MicOff size={13} />
-      <span className="hidden lg:inline">Mic off</span>
-    </button>
+    <div role="status" data-testid="rec-notice" className="flex items-center gap-2.5 bg-[var(--d-ink)] px-4 py-2.5 text-xs text-white">
+      <Disc size={16} className="shrink-0 text-[#ff6b6b]" />
+      <span className="min-w-0 flex-1"><b>The audio of this session is being recorded</b> and kept by the SMJMUN Secretariat. Speak to your Executive Board if you have a concern.</span>
+      <button
+        className="shrink-0 rounded-md bg-white px-2 py-1 text-[10px] font-bold text-[var(--d-ink)]"
+        onClick={() => { setSeen(true); try { localStorage.setItem(key, "1"); } catch { /* ignore */ } }}
+      >
+        OK
+      </button>
+    </div>
   );
 }

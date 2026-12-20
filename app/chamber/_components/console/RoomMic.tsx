@@ -218,7 +218,6 @@ export function MicButton() {
               <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--d-muted)]">
                 <li>Only the Secretariat General can listen. Delegates and other committees cannot.</li>
                 <li>Everyone in the room sees an <b>ON AIR</b> badge on the console and on their devices while it’s on.</li>
-                <li>Audio is not recorded: each few-second piece is deleted after about a minute.</li>
                 <li>Keep this tab open. Closing it or turning the mic off stops sharing at once.</li>
               </ul>
               <button className="d-btn d-btn-maroon w-full" data-testid="mic-on" onClick={() => { void turnOn(code, seat.token, dispatch); setAsk(false); }}>

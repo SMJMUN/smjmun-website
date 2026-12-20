@@ -16,7 +16,7 @@ const STAGES = [
   { name: "Q&A", short: "Q&A", icon: MessagesSquare, hint: "Questions from delegates" },
 ];
 
-function embedFor(link: string | null): string | null {
+export function embedFor(link: string | null): string | null {
   if (!link) return null;
   const m = link.match(/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([\w-]+)/);
   if (m) return `https://docs.google.com/${m[1]}/d/${m[2]}/preview`;

@@ -96,14 +96,14 @@ export function ChatBody({ onClose, unreadApi, embedded }: { onClose?: () => voi
 
   const titleOf = (t: string) => {
     if (t === "all") return { name: "Everyone", sub: "Everyone in the room" };
-    if (t === "org") return { name: "Secretariat General", sub: "Private between the chairs and the Secretariat General" };
+    if (t === "org") return { name: "Secretariat General", sub: "Between the chairs and the Secretariat General" };
     if (t.startsWith("g:")) {
       const g = state.groups.find((x) => x.id === t.slice(2));
       return { name: g?.name ?? "Group", sub: `${g?.members.length ?? 0} members` };
     }
     const c = contacts.find((x) => x.thread === t);
     if (t.startsWith("dais:")) return { name: c?.name ?? "Executive Board", sub: isChair ? "Visible to every chair on the Executive Board" : "All chairs see this conversation", iso: c?.iso };
-    return { name: c?.name ?? "Conversation", sub: c?.sub ?? "Private message", iso: c?.iso };
+    return { name: c?.name ?? "Conversation", sub: c?.sub ?? "Direct message", iso: c?.iso };
   };
 
   if (newGroup) return <NewGroup onBack={() => setNewGroup(false)} onCreated={(id) => { setNewGroup(false); setThread(groupThread(id)); }} />;
@@ -129,6 +129,7 @@ export function ChatBody({ onClose, unreadApi, embedded }: { onClose?: () => voi
           <ThreadRow key={c.key} active={thread === c.thread} onClick={() => setThread(c.thread)} name={c.sub === "Chair" ? `${c.name} · Chair` : c.name} sub={lastByThread.get(c.thread)?.body || (c.key === "dais" ? `Message the chairs · ${c.sub}` : "No messages yet")} iso={c.iso} initials={c.iso ? undefined : c.key === "dais" ? "EB" : c.name} unread={unreadApi.unread[c.thread]} />
         ))}
       </ul>
+      {embedded && <ReadNotice />}
     </div>
   );
 
@@ -147,6 +148,11 @@ export function ChatBody({ onClose, unreadApi, embedded }: { onClose?: () => voi
       )}
     </div>
   );
+}
+
+/** Always on screen: nobody should think a direct message is closed to the organisers. */
+function ReadNotice() {
+  return <p className="border-t border-[var(--d-line)] px-3 py-1.5 text-center text-[10px] text-[var(--d-muted)]" data-testid="chat-notice">The Secretariat General can read all chats in this room.</p>;
 }
 
 function ThreadRow({ active, onClick, name, sub, iso, initials, icon, unread, testId }: { active: boolean; onClick: () => void; name: string; sub: string; iso?: string | null; initials?: string; icon?: React.ReactNode; unread?: number; testId?: string }) {
@@ -246,6 +252,7 @@ function Thread({ thread, title, onBack, onClose, markRead }: { thread: string; 
         })}
         <div ref={end} />
       </div>
+      <ReadNotice />
       {why ? (
         <div className="border-t border-[var(--d-line)] px-4 py-3 text-center text-xs text-[var(--d-muted)]">{why}</div>
       ) : (

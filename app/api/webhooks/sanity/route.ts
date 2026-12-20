@@ -11,9 +11,12 @@ export async function POST(request: NextRequest) {
     const signature = request.headers.get(SIGNATURE_HEADER_NAME);
     const body = await request.text(); // Read the body into a string
 
+    // Fail closed: without a secret and a valid signature nobody can trigger a mass email.
     if (!secret) {
-      console.warn("SANITY_WEBHOOK_SECRET is not set. Skipping signature verification.");
-    } else if (signature && !isValidSignature(body, signature, secret)) {
+      console.error("SANITY_WEBHOOK_SECRET is not set. Rejecting webhook.");
+      return NextResponse.json({ success: false, message: "Webhook not configured" }, { status: 503 });
+    }
+    if (!signature || !(await isValidSignature(body, signature, secret))) {
       return NextResponse.json({ success: false, message: "Invalid signature" }, { status: 401 });
     }
 
@@ -35,6 +38,16 @@ export async function POST(request: NextRequest) {
       // This is basic and might need a urlFor(mainImage).url() approach, 
       // but assuming the payload includes a resolved URL if projected correctly
       const imageUrl = mainImage?.asset?.url || null;
+
+      // 0. Claim this slug so a retry or a second event never emails everyone twice.
+      try {
+        await db.blogNotificationSent.create({ data: { slug: String(slugValue) } });
+      } catch (e: any) {
+        if (e?.code === "P2002") {
+          return NextResponse.json({ success: true, message: "Already notified for this post" });
+        }
+        throw e;
+      }
 
       // 1. Fetch active subscribers
       const subscribers = await db.newsletterSubscriber.findMany({

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Activity, ArrowLeft, Building2, CalendarDays, Copy, CornerUpRight, Hand, NotebookPen, FileBarChart, FileText, Gavel, ListOrdered, Megaphone, MessageSquare, Mic, Scale, Send, Users, Vote as VoteIcon,
+  Activity, ArrowLeft, Building2, CalendarDays, Copy, CornerUpRight, Eye, Hand, NotebookPen, FileBarChart, FileText, Gavel, ListOrdered, Megaphone, MessageSquare, MessagesSquare, Mic, Scale, Send, Users, Vote as VoteIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { migrate } from "@/lib/dais/defaults";
@@ -15,7 +15,10 @@ import { Brand } from "../../_components/Brand";
 import { CommitteeIcon, Flag, PageLoader, Spinner } from "../../_components/ui";
 import { daisFetch, syncClock, toast, useNow } from "../../_lib/store";
 import { openConsole } from "../open";
+import { AllChats } from "./AllChats";
 import { Listen } from "./Listen";
+import { PaperView } from "./PaperView";
+import { Recordings } from "../Recordings";
 import { copyCode } from "../share";
 
 interface Data {
@@ -25,6 +28,7 @@ interface Data {
   v: number;
   now: number;
   canManage: boolean;
+  canReadChats: boolean;
   viewer: string;
   presence?: { id: string; kind: string; name: string; seatId: string | null; chairId: string | null; online: boolean }[];
 }
@@ -58,6 +62,7 @@ export function Monitor({ code }: { code: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [requested, setRequested] = useState(false);
+  const [chats, setChats] = useState(false);
   const v = useRef(-1);
 
   const load = useCallback(async () => {
@@ -124,6 +129,7 @@ export function Monitor({ code }: { code: string }) {
                 <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-bold uppercase", phaseCls)} data-testid="mon-phase">{phase}</span>
                 <span className="flex items-center gap-1 rounded-full bg-[var(--d-bg-2)] px-2 py-0.5 text-[9px] font-bold uppercase"><CalendarDays size={10} /> Day {s.day}</span>
                 {s.mic.on && <span className="d-onair !py-0.5 !text-[8px]">On air</span>}
+                {s.rec.on && <span className="d-onair !py-0.5 !text-[8px]">Rec</span>}
               </div>
               <div className="truncate text-xs text-[var(--d-muted)]">{s.committee.topic || "No agenda set"}{s.event ? ` · ${s.event}` : ""}</div>
             </div>
@@ -134,6 +140,7 @@ export function Monitor({ code }: { code: string }) {
               <button onClick={() => copyCode(data.chairPassword, "chair")} className="d-tool d-tool-sm !px-2.5 font-mono">EB {data.chairPassword} <Copy size={11} /></button>
             </div>
             <div className="d-tray">
+              {data.canReadChats && <button onClick={() => setChats(true)} className="d-tool d-tool-sm !px-2.5" data-testid="mon-chats"><MessagesSquare size={13} /> Chats</button>}
               <a href={`/chamber/r/${code}/report`} target="_blank" rel="noreferrer" className="d-tool d-tool-sm !px-2.5"><FileBarChart size={13} /> Report</a>
               <button onClick={() => void openConsole(code, router).catch((e) => toast((e as Error).message, "error"))} className="d-tool d-tool-sm !px-2.5" data-testid="mon-console"><Gavel size={13} /> Take the console</button>
             </div>
@@ -148,7 +155,7 @@ export function Monitor({ code }: { code: string }) {
           <Floor s={s} />
           <div className="grid gap-4 lg:grid-cols-2">
             <Motions s={s} />
-            <Papers s={s} />
+            <Papers code={code} s={s} />
           </div>
           <Delegates s={s} presence={data.presence ?? []} />
         </div>
@@ -157,11 +164,13 @@ export function Monitor({ code }: { code: string }) {
           {s.mic.on && (
             <button onClick={() => confirm("Turn the room mic off? The chairs will see it go off.") && void act("mic.off")} className="d-btn d-btn-ghost d-btn-sm w-full"><Mic size={12} /> Turn the room mic off</button>
           )}
+          {data.canReadChats && <Recordings code={code} />}
           <Discipline code={code} s={s} onDone={() => void load()} />
           <Messages code={code} s={s} onClearAnnounce={() => void act("announce.clear")} />
           <Feed s={s} />
         </aside>
       </main>
+      {chats && data.canReadChats && <AllChats code={code} s={s} onClose={() => setChats(false)} />}
     </div>
   );
 }
@@ -332,23 +341,26 @@ function Motions({ s }: { s: RoomState }) {
   );
 }
 
-function Papers({ s }: { s: RoomState }) {
+function Papers({ code, s }: { code: string; s: RoomState }) {
+  const [view, setView] = useState<string | null>(null);
   const amends = s.amends.filter((a) => a.status === "pending" || a.status === "voting");
   return (
     <section className="d-deck !p-4" data-testid="mon-docs">
       <h3 className="flex items-center gap-2 text-sm font-extrabold"><FileText size={14} className="text-[var(--d-gold-2)]" /> Documents <span className="rounded-full bg-[var(--d-bg-2)] px-2 text-[10px]">{s.docs.length}</span></h3>
       {s.docs.length === 0 ? <p className="mt-2 text-xs text-[var(--d-muted)]">No working papers or draft resolutions yet.</p> : (
-        <ul className="mt-2 space-y-1.5">
-          {s.docs.slice(-6).reverse().map((d) => (
+        <ul className="d-scroll mt-2 max-h-[300px] space-y-1.5 overflow-y-auto">
+          {[...s.docs].reverse().map((d) => (
             <li key={d.id} className="flex items-center gap-2 rounded-xl bg-[var(--d-bg)] px-3 py-2 text-xs">
               <span className="rounded bg-[var(--d-ink)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">{d.code}</span>
               <span className="min-w-0 flex-1 truncate font-semibold">{d.title}</span>
               <span className="rounded-full bg-[var(--d-bg-2)] px-2 py-0.5 text-[9px] font-bold uppercase">{d.status}</span>
+              <button onClick={() => setView(d.id)} className="d-btn d-btn-ink d-btn-sm shrink-0" aria-label={`View ${d.code}`} data-testid={`mon-view-${d.code}`}><Eye size={12} /> View</button>
             </li>
           ))}
         </ul>
       )}
       {amends.length > 0 && <p className="mt-2 text-[11px] font-semibold text-[var(--d-maroon)]">{amends.length} amendment{amends.length === 1 ? "" : "s"} pending</p>}
+      <PaperView key={view ?? ""} code={code} s={s} docId={view} onClose={() => setView(null)} />
     </section>
   );
 }

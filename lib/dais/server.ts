@@ -274,6 +274,11 @@ export function canApproveAwards(a: Access, r: { conferenceId: string | null }) 
   return a.isAdmin || (!!r.conferenceId && a.organizerOf.has(r.conferenceId));
 }
 
+/** Reading every chat, direct messages included, is for the Secretariat General, never the committee's own chairs. */
+export function canReadChats(a: Access, r: { conferenceId: string | null }) {
+  return a.isAdmin || (!!r.conferenceId && a.organizerOf.has(r.conferenceId));
+}
+
 /** Broadcasts come from organizers and Committee Heads. */
 export function canBroadcast(a: Access, r: { ownerEmail: string; conferenceId: string | null; lcCommitteeId: string | null }) {
   return (

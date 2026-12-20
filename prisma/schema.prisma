@@ -226,6 +226,12 @@ model NewsletterSubscriber {
   @@index([source])
 }
 
+// One row per blog post already emailed to subscribers (prevents re-sends on webhook retries/edits).
+model BlogNotificationSent {
+  slug   String   @id
+  sentAt DateTime @default(now())
+}
+
 // ════════════════════════════════════════════════════════════════════
 // SMJ LIVE COMMAND — conference operations platform (/session)
 // Operational records only. The `Registration` table above remains the

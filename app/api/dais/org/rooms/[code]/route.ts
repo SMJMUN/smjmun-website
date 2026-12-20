@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { forbidden, route } from "@/lib/live-command/http";
 import { db } from "@/lib/db";
-import { canApproveAwards, canManageRoom, canSeeRoom, loadRoom, presence, requireOrganizer } from "@/lib/dais/server";
+import { canApproveAwards, canManageRoom, canReadChats, canSeeRoom, loadRoom, presence, requireOrganizer } from "@/lib/dais/server";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ code: string }> };
@@ -27,7 +27,7 @@ export const GET = route<Ctx>(async (request, ctx) => {
   }
   const online = new URL(request.url).searchParams.get("presence") === "1" ? await presence(room.id) : undefined;
   return NextResponse.json(
-    { code: room.code, chairPassword: room.chairPassword, state: room.state, v: room.version, now: Date.now(), canApprove: canApproveAwards(a, room), canManage: canManageRoom(a, room.ownerEmail), viewer: a.user.name || a.user.email, people, presence: online },
+    { code: room.code, chairPassword: room.chairPassword, state: room.state, v: room.version, now: Date.now(), canApprove: canApproveAwards(a, room), canReadChats: canReadChats(a, room), canManage: canManageRoom(a, room.ownerEmail), viewer: a.user.name || a.user.email, people, presence: online },
     { headers: { "Cache-Control": "no-store" } }
   );
 });

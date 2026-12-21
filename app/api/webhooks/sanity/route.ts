@@ -3,6 +3,7 @@ import { isValidSignature, SIGNATURE_HEADER_NAME } from "@sanity/webhook";
 import { db } from "@/lib/db";
 import { sendBlogNotification } from "@/lib/email/send-blog-notification";
 import { SubscriptionStatus } from "@prisma/client";
+import { urlFor } from "@/lib/sanity/image";
 
 const secret = process.env.SANITY_WEBHOOK_SECRET;
 
@@ -22,22 +23,34 @@ export async function POST(request: NextRequest) {
 
     const payload = JSON.parse(body);
 
-    // Only process if a blog post is published
-    // Webhook should ideally be configured to only send on `create` or on specific status updates
-    // For Sanity, payload type might be passed directly
-    if (payload._type === "post") {
-      const { title, slug, excerpt, mainImage } = payload;
-      
+    // Blog posts are the "blog" document type (sanity/schemas/blog.ts).
+    if (payload._type === "blog") {
+      const { title, slug, excerpt, coverImage } = payload;
+
       const slugValue = slug?.current || slug;
-      
+
       if (!title || !slugValue) {
         return NextResponse.json({ success: false, message: "Missing title or slug" }, { status: 400 });
       }
 
-      // Format image URL if provided (Sanity image format)
-      // This is basic and might need a urlFor(mainImage).url() approach, 
-      // but assuming the payload includes a resolved URL if projected correctly
-      const imageUrl = mainImage?.asset?.url || null;
+      // Not live yet: a draft copy, a queued post, or one dated in the future. The
+      // email goes out on the later event that publishes it (the auto-publish cron
+      // sets publishedAt, which fires this webhook again).
+      const notLive =
+        String(payload._id ?? "").startsWith("drafts.") ||
+        payload.isQueuedForAutoPublish === true ||
+        !payload.publishedAt ||
+        new Date(payload.publishedAt).getTime() > Date.now();
+      if (notLive) {
+        return NextResponse.json({ success: true, message: "Blog not published yet, no email sent" });
+      }
+
+      let imageUrl: string | undefined;
+      try {
+        imageUrl = coverImage?.asset?.url || (coverImage?.asset ? urlFor(coverImage).width(1200).url() : undefined);
+      } catch {
+        imageUrl = undefined;
+      }
 
       // 0. Claim this slug so a retry or a second event never emails everyone twice.
       try {
@@ -63,18 +76,32 @@ export async function POST(request: NextRequest) {
 
       if (emails.length > 0) {
         // 2. Send email via Resend
-        await sendBlogNotification(emails, {
+        const result = await sendBlogNotification(emails, {
           title,
           excerpt: excerpt || "Read our latest post on SMJMUN.",
           slug: slugValue,
           imageUrl,
         });
+        if (result.skipped || (!result.success && result.sent === 0)) {
+          // Nothing went out (local test mode, or a failure): free the slug, so a
+          // test run never blocks the real email and Sanity's retry can send it.
+          await db.blogNotificationSent.delete({ where: { slug: String(slugValue) } }).catch(() => {});
+        }
+        if (!result.success && result.sent === 0) {
+          return NextResponse.json({ success: false, message: `Sending failed: ${result.error}` }, { status: 500 });
+        }
+        return NextResponse.json({
+          success: result.success,
+          message: result.skipped
+            ? `EMAIL_MODE is "test": ${emails.length} subscribers found, nothing sent`
+            : `Notification sent to ${result.sent} of ${emails.length} subscribers`,
+        });
       }
 
-      return NextResponse.json({ success: true, message: `Notification sent to ${emails.length} subscribers` });
+      return NextResponse.json({ success: true, message: "No active subscribers" });
     }
 
-    return NextResponse.json({ success: true, message: "Webhook received, ignored (not a post)" });
+    return NextResponse.json({ success: true, message: "Webhook received, ignored (not a blog)" });
   } catch (err: any) {
     console.error("Webhook Error:", err.message);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });

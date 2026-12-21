@@ -51,6 +51,23 @@ const ok = (c: unknown, m: string) => { console.log(c ? "ok  " : "FAIL", m); if 
     ok(r.status === 200 && (subs === 0 ? r.message.includes("No active") : r.message.includes(`${subs} subscribers found`)), "published blog reaches the email step");
     ok(!(await db.blogNotificationSent.findUnique({ where: { slug: blog.slug.current } })), "test mode leaves no 'already sent' mark behind");
   }
+
+  // Daily cron: a future-dated blog is caught up once its date passes, old ones never.
+  const { catchUpBlogEmails } = await import("../lib/email/notify-blog");
+  const today = await catchUpBlogEmails();
+  console.log(`  cron today: ${JSON.stringify(today)}`);
+  ok(today.every((x) => x.status !== "sent"), "cron today sends nothing in test mode");
+  const next = await client.fetch<{ slug: string; publishedAt: string } | null>(
+    `*[_type == "blog" && !(_id in path("drafts.**")) && isQueuedForAutoPublish != true && publishedAt > now()] | order(publishedAt asc)[0]{ "slug": slug.current, publishedAt }`);
+  if (next) {
+    const dayAfter = new Date(next.publishedAt).getTime() + 12 * 3600_000;
+    const later = await catchUpBlogEmails(dayAfter);
+    console.log(`  cron 12 h after ${next.slug} goes live: ${JSON.stringify(later)}`);
+    ok(later.some((x) => x.slug === next.slug && x.status === "test-mode"), "future-dated blog is picked up by the cron once its date passes");
+    const muchLater = await catchUpBlogEmails(new Date(next.publishedAt).getTime() + 10 * 86_400_000);
+    ok(!muchLater.some((x) => x.slug === next.slug), "but not if it went live more than 3 days ago (no surprise mass email)");
+    ok(!(await db.blogNotificationSent.findUnique({ where: { slug: next.slug } })), "test mode leaves no mark on it");
+  } else console.log("  (no future-dated blog in Sanity to test the cron with)");
   console.log(fails ? `${fails} FAILED` : "all passed");
   process.exit(fails ? 1 : 0);
 })();

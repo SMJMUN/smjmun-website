@@ -41,6 +41,13 @@ const ok = (c: unknown, m: string) => { console.log(c ? "ok  " : "FAIL", m); if 
     ok(existsSync(papers) && readdirSync(papers).length === 2, "Papers folder has 2 files: " + (existsSync(papers) ? readdirSync(papers) : ""));
     const p2 = await savePapers(await loadRoom("DRVTST"));
     ok(p2.saved === 0 && p2.already === 2, "second sync uploads nothing new");
+    const cf = await db.daisFile.create({ data: { roomId: file.id, name: "map.png", mime: "image/png", size: 3, bytes: Buffer.from("PNG") } });
+    await db.daisMessage.create({ data: { roomId: file.id, thread: "all", fromKey: "s:x", fromName: "India", body: "", fileId: cf.id, fileName: "map.png" } });
+    const p3 = await savePapers(await loadRoom("DRVTST"));
+    const chatDir = path.join(day, "Chat files");
+    const cfs = existsSync(chatDir) ? readdirSync(chatDir) : [];
+    ok(p3.saved === 1 && cfs.length === 1 && cfs[0].includes("India (Everyone)") && cfs[0].endsWith("map.png"), "chat file saved in Chat files: " + cfs);
+    ok(cfs[0] && readFileSync(path.join(chatDir, cfs[0]), "utf8") === "PNG", "chat file bytes intact");
 
     const stale = await db.daisRecording.create({ data: { roomId: file.id, day: 2, mime: "audio/webm", lastChunkAt: new Date(Date.now() - 10 * 60_000) } });
     await db.daisRecChunk.create({ data: { recordingId: stale.id, seq: 0, bytes: Buffer.from("zz") } });
@@ -116,7 +123,7 @@ const ok = (c: unknown, m: string) => { console.log(c ? "ok  " : "FAIL", m); if 
   } finally {
     await db.daisRoom.delete({ where: { id: file.id } });
     await db.lcConference.delete({ where: { id: conf.id } });
-    await db.daisDriveItem.deleteMany({ where: { key: { startsWith: "paper:" + file.id } } });
+    await db.daisDriveItem.deleteMany({ where: { OR: [{ key: { startsWith: "paper:" + file.id } }, { key: { startsWith: "chat:" + file.id } }] } });
     rmSync(dir, { recursive: true, force: true });
   }
   console.log(fails ? `${fails} FAILED` : "all passed");

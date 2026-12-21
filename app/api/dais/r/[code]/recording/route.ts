@@ -38,7 +38,7 @@ export const POST = route<Ctx>(async (request, ctx) => {
     const rec = await db.daisRecording.findFirst({ where: { id: String(body.id ?? ""), roomId: room.id }, select: { id: true } });
     if (!rec) throw badRequest("Unknown recording.");
     const r = await finalizeRecording(rec.id);
-    await savePapers(room).catch(() => {}); // catch up on any paper that did not reach Drive earlier
+    await savePapers(room).catch(() => {}); // catch up on any paper or chat file that did not reach Drive earlier
     return r;
   }
   throw badRequest("Unknown action.");

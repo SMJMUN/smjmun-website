@@ -164,25 +164,17 @@ export async function sweepNowAndThen() {
   await sweepStale().catch((e) => console.error("recording sweep:", (e as Error).message));
 }
 
-/**
- * Put the room's papers (uploaded drafts, finals, linked documents) in
- * Day N / Papers. Each one is uploaded once; re-running only adds new ones.
- */
-export async function savePapers(room: RoomRow): Promise<{ saved: number; already: number; failed: string[] }> {
-  const out = { saved: 0, already: 0, failed: [] as string[] };
-  const folder = await ensurePath(await folderPartsFor(room, room.state.day, "Papers"));
-  const items: { variant: string; docId: string; name: string; file: string | null; text: string | null }[] = [];
-  for (const d of room.state.docs) {
-    const base = cleanName(`${d.code} - ${d.title}`);
-    if (d.file) items.push({ variant: "orig", docId: d.id, name: `${base} - ${d.file.name}`, file: d.file.id, text: null });
-    else if (d.link) items.push({ variant: "orig", docId: d.id, name: `${base} (link).txt`, file: null, text: `${d.title}\n${d.link}\n` });
-    if (d.final?.file) items.push({ variant: "final", docId: d.id, name: `${base} - FINAL - ${d.final.file.name}`, file: d.final.file.id, text: null });
-    else if (d.final?.link) items.push({ variant: "final", docId: d.id, name: `${base} - FINAL (link).txt`, file: null, text: `${d.title} (final)\n${d.final.link}\n` });
-  }
+type SaveItem = { key: string; name: string; file: string | null; text: string | null };
+type SaveResult = { saved: number; already: number; failed: string[] };
+
+/** Upload each item once (claimed by its key in DaisDriveItem); re-running only adds new ones. */
+async function uploadItems(room: RoomRow, folderParts: string[], items: SaveItem[], out: SaveResult) {
+  if (!items.length) return;
+  let folder: string | null = null;
   for (const it of items) {
-    const key = `paper:${room.id}:${it.docId}:${it.variant}:${it.file ?? "link"}`;
-    // claim the paper first so two submissions at once cannot upload it twice
-    const claimed = await db.daisDriveItem.create({ data: { key, driveId: "pending" } }).then(() => true, () => false);
+    if (await db.daisDriveItem.findUnique({ where: { key: it.key }, select: { key: true } })) { out.already++; continue; }
+    // claim the item first so two requests at once cannot upload it twice
+    const claimed = await db.daisDriveItem.create({ data: { key: it.key, driveId: "pending" } }).then(() => true, () => false);
     if (!claimed) { out.already++; continue; }
     try {
       let mime = "text/plain", bytes: Buffer;
@@ -191,13 +183,55 @@ export async function savePapers(room: RoomRow): Promise<{ saved: number; alread
         if (!f) throw new Error("file missing");
         mime = f.mime; bytes = Buffer.from(f.bytes);
       } else bytes = Buffer.from(it.text!, "utf8");
+      folder ??= await ensurePath(folderParts); // only make the folder when something goes in it
       const up = await uploadFile(folder, it.name, mime, bytes);
-      await db.daisDriveItem.update({ where: { key }, data: { driveId: up.id, url: up.url } });
+      await db.daisDriveItem.update({ where: { key: it.key }, data: { driveId: up.id, url: up.url } });
       out.saved++;
     } catch (e) {
-      await db.daisDriveItem.delete({ where: { key } }).catch(() => {});
+      await db.daisDriveItem.delete({ where: { key: it.key } }).catch(() => {});
       out.failed.push(`${it.name}: ${(e as Error).message}`);
     }
   }
+}
+
+function threadLabel(room: RoomRow, thread: string) {
+  if (thread === "all") return "Everyone";
+  if (thread === "org") return "Organizers";
+  if (thread.startsWith("dais:")) return "To the dais";
+  if (thread.startsWith("g:")) return `Group ${room.state.groups.find((g) => g.id === thread.slice(2))?.name ?? ""}`.trim();
+  return "Private";
+}
+
+/**
+ * Put the room's papers (uploaded drafts, finals, linked documents) in
+ * Day N / Papers, and files sent in chat in Day N / Chat files.
+ */
+export async function savePapers(room: RoomRow): Promise<SaveResult> {
+  const out: SaveResult = { saved: 0, already: 0, failed: [] };
+  const papers: SaveItem[] = [];
+  for (const d of room.state.docs) {
+    const base = cleanName(`${d.code} - ${d.title}`);
+    const key = (variant: string, file: string | null) => `paper:${room.id}:${d.id}:${variant}:${file ?? "link"}`;
+    if (d.file) papers.push({ key: key("orig", d.file.id), name: `${base} - ${d.file.name}`, file: d.file.id, text: null });
+    else if (d.link) papers.push({ key: key("orig", null), name: `${base} (link).txt`, file: null, text: `${d.title}\n${d.link}\n` });
+    if (d.final?.file) papers.push({ key: key("final", d.final.file.id), name: `${base} - FINAL - ${d.final.file.name}`, file: d.final.file.id, text: null });
+    else if (d.final?.link) papers.push({ key: key("final", null), name: `${base} - FINAL (link).txt`, file: null, text: `${d.title} (final)\n${d.final.link}\n` });
+  }
+  await uploadItems(room, await folderPartsFor(room, room.state.day, "Papers"), papers, out);
+
+  const msgs = await db.daisMessage.findMany({
+    where: { roomId: room.id, fileId: { not: null } },
+    select: { fileId: true, fileName: true, fromName: true, thread: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", timeStyle: "short", hour12: false });
+  const chat: SaveItem[] = msgs.map((m) => ({
+    key: `chat:${room.id}:${m.fileId}`,
+    // the prefix is cut to fit, never the file name, so the extension survives
+    name: `${cleanName(`${time.format(m.createdAt).replace(/:/g, "-")} - ${m.fromName} (${threadLabel(room, m.thread)})`)} - ${cleanName(m.fileName ?? "", "file")}`,
+    file: m.fileId,
+    text: null,
+  }));
+  await uploadItems(room, await folderPartsFor(room, room.state.day, "Chat files"), chat, out);
   return out;
 }

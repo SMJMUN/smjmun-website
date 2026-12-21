@@ -1,5 +1,8 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { driveEnabled } from "@/lib/dais/drive";
+import { savePapers } from "@/lib/dais/drive-save";
 import { badRequest, forbidden, parseBody, route } from "@/lib/live-command/http";
 import { canPost } from "@/lib/dais/chat";
 import { assertMemberActive, loadRoom, tokenFrom, verifyToken } from "@/lib/dais/server";
@@ -39,5 +42,11 @@ export const POST = route<Ctx>(async (request, ctx) => {
   const msg = await db.daisMessage.create({
     data: { roomId: room.id, thread: body.thread, fromKey: key, fromName, body: text, gif: body.gif ?? null, fileId: body.fileId ?? null, fileName: body.fileName ?? null },
   });
+  // A file was sent: file it in Drive (Day N / Chat files) once the reply has gone out.
+  if (msg.fileId && driveEnabled()) {
+    after(async () => {
+      try { await savePapers(await loadRoom(code)); } catch (e) { console.error("drive chat files:", (e as Error).message); }
+    });
+  }
   return { id: msg.id };
 });

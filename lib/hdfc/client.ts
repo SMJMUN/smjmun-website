@@ -1,5 +1,5 @@
 import fs from "fs";
-import { Juspay } from "expresscheckout-nodejs";
+import { DefaultJuspayLogger, Juspay } from "expresscheckout-nodejs";
 
 function loadKey(pathOrContent: string | undefined, envContent: string | undefined): string {
   if (envContent) {
@@ -41,6 +41,9 @@ export function getHdfcClient(): Juspay {
     process.env.HDFC_PRIVATE_KEY_PATH,
     process.env.HDFC_PRIVATE_KEY
   );
+
+  // The SDK's default logger creates ./logs, which fails on Vercel's read-only disk.
+  Juspay.customLogger = DefaultJuspayLogger.getSilentLogger();
 
   cachedClient = new Juspay({
     merchantId: getRequiredEnv("HDFC_MERCHANT_ID"),

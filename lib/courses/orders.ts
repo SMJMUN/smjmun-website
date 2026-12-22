@@ -1,7 +1,5 @@
 import type { CourseOrder, Enrollment, Learner } from "@prisma/client";
 import { db } from "@/lib/db";
-import { createHdfcOrder } from "@/lib/hdfc/create-order";
-import { checkHdfcOrderStatus } from "@/lib/hdfc/check-order-status";
 import { generateHdfcOrderId } from "@/lib/payment/generate-order-id";
 import { appUrl, paymentProviderName } from "./config";
 import { extendEnrollment } from "./enrollment";
@@ -33,6 +31,8 @@ async function gatewayCreate(order: CourseOrder, learner: Learner): Promise<stri
   const returnUrl = `${appUrl()}/courses/checkout/${order.id}`;
   if (paymentProviderName() === "mock") return `/courses/checkout/${order.id}/mock-pay`;
   const [firstName, ...rest] = (learner.name ?? "Learner").trim().split(/\s+/);
+  // Loaded on demand so an HDFC SDK problem can't take down pages like /courses/my.
+  const { createHdfcOrder } = await import("@/lib/hdfc/create-order");
   const session = await createHdfcOrder({
     orderId: order.hdfcOrderId,
     amount: order.amountPaise / 100,
@@ -60,6 +60,7 @@ async function gatewayStatus(order: CourseOrder): Promise<GatewayStatus> {
     };
   }
   try {
+    const { checkHdfcOrderStatus } = await import("@/lib/hdfc/check-order-status");
     const r = await checkHdfcOrderStatus(order.hdfcOrderId);
     return {
       status: r.status,

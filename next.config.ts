@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
     "pg",
     "expresscheckout-nodejs",
   ],
+  // The HDFC/Juspay SDK reads <cwd>/package.json while it is being imported and
+  // throws if the file is missing, so it must ship with every serverless function.
+  outputFileTracingIncludes: {
+    "/*": ["./package.json"],
+  },
   images: {
     // AVIF first (~30-50% smaller than WebP for photos), WebP fallback.
     formats: ["image/avif", "image/webp"],

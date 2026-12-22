@@ -19,7 +19,6 @@ export interface BlogDoc {
   slug?: string | { current?: string };
   excerpt?: string | null;
   publishedAt?: string | null;
-  isQueuedForAutoPublish?: boolean | null;
   coverImage?: { asset?: { url?: string; _ref?: string } } | null;
 }
 
@@ -31,20 +30,19 @@ export type NotifyOutcome =
 
 export const slugOf = (b: BlogDoc) => (typeof b.slug === "string" ? b.slug : b.slug?.current) || "";
 
-/** Live = published copy (not a draft), not waiting in the auto-publish queue, date reached. */
+/** Live = published copy (not a draft), date reached. */
 export function isLive(b: BlogDoc, now = Date.now()) {
   return (
     !String(b._id ?? "").startsWith("drafts.") &&
-    b.isQueuedForAutoPublish !== true &&
     !!b.publishedAt &&
     new Date(b.publishedAt).getTime() <= now
   );
 }
 
-export async function notifyBlog(blog: BlogDoc): Promise<NotifyOutcome> {
+export async function notifyBlog(blog: BlogDoc, now = Date.now()): Promise<NotifyOutcome> {
   const slug = slugOf(blog);
   if (!blog.title || !slug) return { status: "missing-fields" };
-  if (!isLive(blog)) return { status: "not-live" };
+  if (!isLive(blog, now)) return { status: "not-live" };
 
   let imageUrl: string | undefined;
   try {
@@ -96,8 +94,8 @@ export async function catchUpBlogEmails(now = Date.now()) {
   const since = new Date(now - CATCH_UP_DAYS * 86_400_000).toISOString();
   const blogs = await client.withConfig({ useCdn: false }).fetch<BlogDoc[]>(
     `*[_type == "blog" && defined(slug.current) && !(_id in path("drafts.**"))
-       && isQueuedForAutoPublish != true && publishedAt <= $now && publishedAt >= $since]
-       { _id, title, slug, excerpt, publishedAt, isQueuedForAutoPublish, coverImage{ asset->{ url } } }`,
+       && publishedAt <= $now && publishedAt >= $since]
+       { _id, title, slug, excerpt, publishedAt, coverImage{ asset->{ url } } }`,
     { now: new Date(now).toISOString(), since },
   );
   const done = new Set(
@@ -106,7 +104,7 @@ export async function catchUpBlogEmails(now = Date.now()) {
   const out: { slug: string; status: string }[] = [];
   for (const b of blogs) {
     if (done.has(slugOf(b))) continue;
-    const r = await notifyBlog(b);
+    const r = await notifyBlog(b, now);
     out.push({ slug: slugOf(b), status: r.status });
   }
   return out;

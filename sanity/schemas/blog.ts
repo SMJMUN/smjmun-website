@@ -63,6 +63,7 @@ export const blog = defineType({
     defineField({
       name: "publishedAt",
       title: "Published At",
+      description: "Pick a future date to schedule: press Publish, and the post appears on the site at that time.",
       type: "datetime",
       validation: (rule) => rule.required(),
     }),
@@ -97,18 +98,12 @@ export const blog = defineType({
       description: "Meta description for search engines",
       group: "seo",
     }),
+    // Retired: posts are scheduled with publishedAt. Nothing reads this; it stays
+    // hidden so older posts that have a value don't show an "unknown field" warning.
     defineField({
       name: "isQueuedForAutoPublish",
-      title: "Queued for Auto-Publish",
       type: "boolean",
-      description: "If checked, this blog will be automatically published by the scheduling system.",
-      initialValue: false,
-      hidden: ({ document }) => {
-        if (document?.publishedAt && !document?.isQueuedForAutoPublish) {
-          return new Date(document.publishedAt as string) <= new Date();
-        }
-        return false;
-      },
+      hidden: true,
     }),
   ],
   groups: [

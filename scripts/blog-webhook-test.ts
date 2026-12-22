@@ -31,15 +31,13 @@ const ok = (c: unknown, m: string) => { console.log(c ? "ok  " : "FAIL", m); if 
   console.log(`using blog "${blog.title}" (${blog.slug.current})`);
   const subs = await db.newsletterSubscriber.count({ where: { status: "ACTIVE" } });
   console.log(`active subscribers in this database: ${subs}`);
-  const live = { ...blog, isQueuedForAutoPublish: false, publishedAt: new Date(Date.now() - 60_000).toISOString() };
+  const live = { ...blog, publishedAt: new Date(Date.now() - 60_000).toISOString() };
   const already = await db.blogNotificationSent.findUnique({ where: { slug: blog.slug.current } });
 
   let r = await call(live, "wrong-secret");
   ok(r.status === 401, `wrong signature refused (${r.status})`);
   r = await call({ ...live, _type: "post" });
   ok(r.message.includes("not a blog"), `other document types ignored: ${r.message}`);
-  r = await call({ ...live, isQueuedForAutoPublish: true });
-  ok(r.message.includes("not published yet"), `queued blog waits: ${r.message}`);
   r = await call({ ...live, publishedAt: new Date(Date.now() + 86_400_000).toISOString() });
   ok(r.message.includes("not published yet"), `future-dated blog waits: ${r.message}`);
   r = await call({ ...live, _id: "drafts." + blog._id });
@@ -58,7 +56,7 @@ const ok = (c: unknown, m: string) => { console.log(c ? "ok  " : "FAIL", m); if 
   console.log(`  cron today: ${JSON.stringify(today)}`);
   ok(today.every((x) => x.status !== "sent"), "cron today sends nothing in test mode");
   const next = await client.fetch<{ slug: string; publishedAt: string } | null>(
-    `*[_type == "blog" && !(_id in path("drafts.**")) && isQueuedForAutoPublish != true && publishedAt > now()] | order(publishedAt asc)[0]{ "slug": slug.current, publishedAt }`);
+    `*[_type == "blog" && !(_id in path("drafts.**")) && publishedAt > now()] | order(publishedAt asc)[0]{ "slug": slug.current, publishedAt }`);
   if (next) {
     const dayAfter = new Date(next.publishedAt).getTime() + 12 * 3600_000;
     const later = await catchUpBlogEmails(dayAfter);
